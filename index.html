@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lousa vs IAs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: programa de auditório na sala de aula: animado, direto, sem enfeite
+   IDEA: um quadro branco com bandeja de marcadores; a plateia de IAs grita palpites
+   PICTURE: a lousa em moldura de alumínio, marcadores na bandeja, balões pipocando ao lado
+   COLOUR and TYPE: parede cobalto, quadro branco, amarelo de placar; Permanent Marker + Rubik
+   LAYOUT: lobby com o título grande; na sala, relógio no topo esquerdo, lousa no centro, balões por cima */
+:root{--wall:#2340d8;--wall2:#1b33b8;--wall3:#122590;--ink:#0d1330;--muted:#4a5170;--yellow:#ffd23f;--coral:#ff6b57;--ok:#14804a;--bad:#c2321f;--metal1:#eef1f5;--metal2:#a7b1c0;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--wall);color:#fff;font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit}
+.btn{appearance:none;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.13);color:#fff;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.22)}
+.btn.primary{background:var(--yellow);color:var(--ink)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{background:var(--coral)}
+.btn.ghost{background:#eef1f7;color:var(--ink)}
+.btn.ghost:hover{background:#e2e7f1}
+.btn.icon{width:44px;padding:0}
+.btn[hidden]{display:none}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+dialog :focus-visible{outline-color:var(--wall)}
+
+/* placar */
+.top{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:10px max(2vw,14px);background:var(--wall2)}
+.clockbox{display:flex;flex-direction:column;line-height:1;min-width:8.4em}
+.clock{font:700 34px/1 Rubik,sans-serif;font-variant-numeric:tabular-nums;color:var(--yellow);letter-spacing:.5px;white-space:nowrap}
+.clock.idle{opacity:.5}
+.clock.low{color:var(--coral)}
+.left{font-size:13px;color:rgba(255,255,255,.72);margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.roomchip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.roomchip .muted{font-size:13px;color:rgba(255,255,255,.7)}
+.code{font:400 21px/1 'Permanent Marker','Marker Felt','Comic Sans MS','Chalkboard SE',cursive;color:#fff;letter-spacing:2px}
+.people{position:relative}
+.people-pop{position:absolute;top:calc(100% + 8px);left:0;z-index:60;min-width:230px;background:#fff;color:var(--ink);border-radius:14px;padding:6px;box-shadow:0 20px 50px rgba(5,10,60,.4)}
+.people-pop[hidden]{display:none}
+.people-pop ul{list-style:none;margin:0;padding:0}
+.people-pop li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px;font-size:15px}
+.people-pop li b{font-weight:500}
+.people-pop li span{color:var(--muted);font-size:13px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--ok);margin-right:8px;vertical-align:middle}
+.dot.off{background:#b6bdcc}
+.conn{font-size:13px;color:var(--yellow)}
+.conn[hidden]{display:none}
+.chip{display:flex;align-items:center;gap:6px;background:var(--wall3);border-radius:999px;padding:4px 4px 4px 14px;font-size:14px;color:rgba(255,255,255,.8)}
+.chip[hidden]{display:none}
+.chip b{font:400 21px/1 'Permanent Marker','Marker Felt','Comic Sans MS','Chalkboard SE',cursive;color:var(--yellow);letter-spacing:1px;min-width:2ch}
+.chip .btn{min-height:36px;width:36px;border-radius:999px}
+.spacer{flex:1}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.progress{height:6px;background:var(--wall3)}
+.progress i{display:block;height:100%;background:var(--yellow);transform-origin:left;transform:scaleX(0)}
+.progress.low i{background:var(--coral)}
+
+/* lobby */
+.lobby{flex:1;position:relative;display:grid;place-items:center;padding:clamp(28px,6vw,72px) 16px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,.08) 1.6px,transparent 1.7px);background-size:22px 22px}
+.lobby[hidden],.room[hidden]{display:none}
+.room{flex:1;display:flex;flex-direction:column}
+.lob{position:relative;z-index:1;width:min(540px,100%);text-align:center}
+.lob h1{margin:0;font:400 clamp(54px,11vw,108px)/.95 'Permanent Marker','Marker Felt','Comic Sans MS','Chalkboard SE',cursive;text-shadow:0 6px 0 rgba(0,0,0,.18)}
+.lob h1 span{color:var(--yellow)}
+.lob .sub{margin:16px auto 28px;max-width:30em;font-size:18px;color:rgba(255,255,255,.88);text-wrap:balance}
+.panel{padding:12px 12px 16px;border-radius:20px;background:linear-gradient(180deg,var(--metal1),var(--metal2));box-shadow:0 22px 44px rgba(5,10,60,.45),inset 0 1px 0 #fff}
+.panel-in{background:#fff;border-radius:10px;padding:clamp(18px,3vw,26px);display:grid;gap:12px}
+.btn.big{min-height:60px;font-size:19px;border-radius:14px}
+.btn.outline{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px #d4dae6}
+.btn.outline:hover{background:#f3f5fa}
+.btn:disabled{opacity:.45;cursor:default}
+.lob .note{margin:18px 0 0;font-size:15px;color:var(--yellow);min-height:1.5em}
+.deco{position:absolute;background:var(--bb,#fff);color:var(--ink);font:400 24px/1.15 'Permanent Marker','Marker Felt','Comic Sans MS','Chalkboard SE',cursive;padding:8px 16px 10px;border-radius:20px;box-shadow:0 8px 20px rgba(5,10,60,.3);transform:rotate(var(--r));animation:float 5s ease-in-out infinite;animation-delay:var(--d,0s);pointer-events:none}
+.deco::after{content:'';position:absolute;left:24%;bottom:-11px;border:11px solid transparent;border-bottom:0;border-top-color:var(--bb,#fff)}
+@keyframes float{50%{translate:0 -10px}}
+
+/* palco */
+main{flex:1;display:flex;justify-content:center;align-items:flex-start;gap:20px;padding:20px max(2vw,14px) 24px}
+.stage{display:flex;justify-content:center;flex:1}
+.rank{flex:none;width:250px;background:var(--wall3);border-radius:18px;padding:14px 12px 10px;align-self:flex-start;background-image:radial-gradient(rgba(255,255,255,.06) 1.5px,transparent 1.6px);background-size:18px 18px}
+.rank h2{margin:0 6px 4px;font:400 24px/1.1 'Permanent Marker','Marker Felt','Comic Sans MS','Chalkboard SE',cursive;color:var(--yellow)}
+.rank .hint2{margin:0 6px 10px;font-size:12px;color:rgba(255,255,255,.6)}
+.rank ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.rank li{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;align-items:center;gap:6px;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.07);font-size:15px}
+.rank li.me{background:rgba(255,210,63,.18);box-shadow:inset 0 0 0 1px rgba(255,210,63,.5)}
+.rank li.off{opacity:.5}
+.rank .pos{font-variant-numeric:tabular-nums;color:rgba(255,255,255,.6);font-size:13px;text-align:right}
+.rank .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .tag{font-size:11px;color:rgba(255,255,255,.6);margin-left:4px}
+.rank .pts{font:700 18px/1 Rubik,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.rank li.lead .pts{color:var(--yellow)}
+.rank li.bump{animation:bump .9s ease-out}
+@keyframes bump{0%{background:rgba(255,210,63,.6)}100%{}}
+.frame{width:min(100%,calc((100dvh - 225px) * 4 / 3));min-width:300px;padding:12px 12px 6px;border-radius:16px;background:linear-gradient(180deg,var(--metal1),var(--metal2));box-shadow:0 22px 44px rgba(5,10,60,.45),inset 0 1px 0 #fff;transition:box-shadow .3s}
+.frame.win{box-shadow:0 0 0 6px var(--yellow),0 22px 44px rgba(5,10,60,.45)}
+.board{position:relative;aspect-ratio:4/3;background:#fff;border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px #d3d9e2}
+.board canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+.board.locked canvas{cursor:default;touch-action:auto}
+.who{position:absolute;left:10px;top:10px;z-index:2;background:rgba(13,19,48,.8);color:#fff;font-size:14px;padding:6px 12px;border-radius:999px;pointer-events:none}
+.who[hidden]{display:none}
+.guessbar{display:flex;gap:8px;padding:10px 2px 6px}
+.guessbar[hidden],.tray[hidden]{display:none}
+.guessbar input{flex:1;min-height:50px;font-size:18px;border:1px solid #c3cad6;border-radius:12px;padding:8px 14px;color:var(--ink);background:#fff}
+.guessbar .btn{min-height:50px;padding:0 22px}
+.hello{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:20px}
+.hello[hidden]{display:none}
+.hello>div{max-width:460px;text-align:center;color:var(--ink);pointer-events:auto;background:rgba(255,255,255,.95);border-radius:16px;padding:18px 22px;box-shadow:0 10px 30px rgba(5,10,60,.16)}
+.hello.mini{place-items:end center}
+.hello.mini h2{font-size:26px}
+.hello.mini p{margin-bottom:10px;font-size:15px}
+.hello h2{margin:0 0 6px;font:400 34px/1.05 'Permanent Marker','Marker Felt','Comic Sans MS','Chalkboard SE',cursive;text-wrap:balance}
+.hello p{margin:0 0 16px;color:var(--muted)}
+.hello .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+/* bandeja de marcadores */
+.tray{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;padding:10px 4px 2px;color:var(--ink)}
+.group{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}
+.marker{width:26px;height:62px;border:0;background:none;padding:0;cursor:pointer;transition:transform .12s;border-radius:6px}
+.marker svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 1px rgba(0,0,0,.28))}
+.marker[aria-pressed=true]{transform:translateY(-9px)}
+.tool{width:44px;height:44px;border:0;border-radius:11px;background:rgba(255,255,255,.6);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.15)}
+.tool:hover{background:#fff}
+.tool[aria-pressed=true]{background:var(--ink);color:#fff}
+.tool:disabled{opacity:.35;cursor:default}
+.tool i{display:block;border-radius:50%;background:currentColor}
+.swatch{position:relative;overflow:hidden}
+.swatch input{position:absolute;inset:-8px;width:60px;height:60px;border:0;padding:0;cursor:pointer;opacity:0}
+.swatch span{width:24px;height:24px;border-radius:50%;background:conic-gradient(#e63946,#f6c026,#2a9d4b,#1d6fe8,#7b2cbf,#e63946);box-shadow:inset 0 0 0 2px #fff}
+
+/* balões: camada sobre a tela inteira, não bloqueia o desenho */
+.sky{position:fixed;inset:0;z-index:50;pointer-events:none;overflow:hidden}
+.bubble{position:absolute;max-width:80vw;background:var(--bb,#fff);color:var(--ink);font:400 var(--fs,24px)/1.15 'Permanent Marker','Marker Felt','Comic Sans MS','Chalkboard SE',cursive;padding:8px 16px 10px;border-radius:20px;white-space:nowrap;box-shadow:0 8px 20px rgba(5,10,60,.3),0 3px 0 rgba(0,0,0,.12);transform:rotate(var(--r,0deg));animation:pop var(--life,4.6s) ease-out forwards}
+.bubble::after{content:'';position:absolute;left:var(--tx,22%);bottom:-11px;border:11px solid transparent;border-bottom:0;border-top-color:var(--bb,#fff)}
+.bubble.win{--bb:var(--yellow);--fs:clamp(40px,7vw,64px);padding:12px 28px 16px;z-index:5;animation:win .8s cubic-bezier(.2,1.6,.4,1) forwards}
+.sky.done .bubble:not(.win){animation:none;opacity:0;transition:opacity .4s}
+.bubble.gone{animation:none;opacity:0;transition:opacity .25s}
+@keyframes pop{0%{opacity:0;transform:rotate(var(--r)) scale(.2)}8%{opacity:1;transform:rotate(var(--r)) scale(1.14)}14%{transform:rotate(var(--r)) scale(1)}78%{opacity:1;transform:rotate(var(--r)) translateY(-22px)}100%{opacity:0;transform:rotate(var(--r)) translateY(-40px) scale(.96)}}
+@keyframes win{0%{opacity:0;transform:rotate(-4deg) scale(.2)}100%{opacity:1;transform:rotate(-4deg) scale(1)}}
+
+/* diálogos */
+dialog{border:0;border-radius:20px;padding:0;width:min(780px,94vw);max-height:92dvh;background:#fff;color:var(--ink);box-shadow:0 30px 80px rgba(5,10,60,.5)}
+dialog::backdrop{background:rgba(8,14,70,.62)}
+dialog form{display:flex;flex-direction:column;max-height:92dvh;margin:0}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;border-bottom:1px solid #e6e9f0}
+.dh h2{margin:0;font-size:22px;line-height:1.2}
+.db{padding:18px 22px;overflow:auto}
+.df{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding:14px 22px;border-top:1px solid #e6e9f0}
+.db h3{margin:4px 0 4px;font-size:17px}
+.hint{margin:0 0 14px;color:var(--muted);font-size:14px}
+.f{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.f input,.f select{font-size:16px;min-height:44px;padding:8px 12px;border:1px solid #cbd2df;border-radius:10px;width:100%;color:var(--ink);background:#fff}
+.check{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);min-height:44px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--wall)}
+.pw{position:relative}
+.pw input{padding-right:48px}
+.pw button{position:absolute;right:2px;bottom:2px;width:40px;height:40px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:8px}
+.ai{border:1px solid #dfe4ee;border-radius:14px;padding:14px;margin-bottom:12px;display:grid;gap:10px}
+.ai.off{opacity:.6}
+.ai-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ai-top strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-grid{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px}
+.ai-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ai-row .btn{min-height:40px;padding:0 12px;font-size:15px}
+.status{font-size:13px;color:var(--muted)}
+.status.ok{color:var(--ok)}.status.bad{color:var(--bad)}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:8px}
+.mode{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:#f2f4fa;font-size:14px;color:var(--muted)}
+.mode code{background:#e3e7f2;padding:1px 6px;border-radius:6px;color:var(--ink)}
+.empty-ai{padding:18px;border:2px dashed #cbd2df;border-radius:14px;color:var(--muted);text-align:center;margin-bottom:12px}
+.err{color:var(--bad);font-size:14px;margin:10px 0 0}
+.err:empty{display:none}
+.linkrow{display:flex;align-items:flex-end;gap:8px;margin-bottom:12px}
+.linkrow input{font-size:15px!important}
+code{background:#e3e7f2;padding:1px 6px;border-radius:6px;color:var(--ink);overflow-wrap:anywhere}
+
+/* resultado */
+.res-word{font:400 clamp(36px,7vw,56px)/1.05 'Permanent Marker','Marker Felt','Comic Sans MS','Chalkboard SE',cursive;margin:0 0 6px;color:var(--wall);overflow-wrap:anywhere}
+.res-sub{margin:0 0 18px;font-size:17px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #edf0f5;vertical-align:top}
+th{font-weight:500;color:var(--muted);position:sticky;top:0;background:#fff}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.hit td{background:#fff5cc;font-weight:700}
+.logbox{max-height:38dvh;overflow:auto;border:1px solid #e6e9f0;border-radius:12px;margin-top:6px}
+.small{font-size:12px;color:var(--muted)}
+
+@media(max-width:900px){
+  .frame{width:100%;min-width:0}
+  main{flex-direction:column;align-items:stretch}
+  .rank{width:auto}
+}
+@media(max-width:640px){
+  .ai-grid,.rules{grid-template-columns:minmax(0,1fr)}
+  .clock{font-size:28px}.clockbox{min-width:7.2em}.spacer{display:none}
+  .deco{display:none}
+  .lbl{display:none}
+  .marker{width:24px;height:52px}
+  .frame{padding:8px 8px 4px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bubble{animation:fade var(--life,4.6s) linear forwards}.bubble.win{animation:none}
+  .deco{animation:none}.marker{transition:none}
+  @keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
+}
+</style>
+</head>
+<body>
+<section class="lobby" id="lobby">
+  <div class="deco" style="--r:-8deg;left:7%;top:13%">gato?</div>
+  <div class="deco" style="--r:6deg;right:8%;top:19%;--bb:#fff3b0;--d:-1.5s">guarda-chuva</div>
+  <div class="deco" style="--r:-5deg;left:10%;bottom:15%;--bb:#d9f3ff;--d:-3s">foguete</div>
+  <div class="deco" style="--r:8deg;right:11%;bottom:11%;--bb:#ffe0ec;--d:-2s">plateia!</div>
+  <div class="lob">
+    <h1>Lousa <span>vs</span> IAs</h1>
+    <p class="sub">Uma pessoa desenha a palavra secreta. As IAs e quem estiver na sala chutam ao mesmo tempo. Ganha quem acertar primeiro.</p>
+    <div class="panel"><div class="panel-in">
+      <button class="btn primary big" id="lbCreate" type="button">Criar sala</button>
+      <button class="btn outline big" id="lbJoin" type="button">Entrar em sala</button>
+      <button class="btn outline big" id="lbSet" type="button">Configurações de IA</button>
+    </div></div>
+    <p class="note" id="lbNote" role="status"></p>
+    <p class="small" style="color:rgba(255,255,255,.55);margin:6px 0 0">versão 30/11 · 20h45</p>
+  </div>
+</section>
+
+<section class="room" id="room" hidden>
+<header class="top">
+  <div class="clockbox"><div class="clock idle" id="clock" aria-label="Tempo da rodada">00:00.00</div><div class="left" id="left"></div></div>
+  <div class="roomchip">
+    <span class="muted">Sala</span><b class="code" id="roomCode"></b>
+    <div class="people"><button class="btn" id="btnPeople" type="button" aria-expanded="false" aria-controls="peoplePop"></button>
+      <div class="people-pop" id="peoplePop" hidden><ul id="peopleList"></ul></div></div>
+    <span class="conn" id="conn" hidden>reconectando…</span>
+  </div>
+  <div class="chip" id="wordChip" hidden>Palavra <b id="wordShow">—</b>
+    <button class="btn icon" id="eyeWord" type="button" aria-label="Esconder ou mostrar a palavra" title="Esconder/mostrar"></button>
+  </div>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button class="btn primary" id="btnNew" type="button"></button>
+    <button class="btn danger" id="btnStop" type="button" hidden></button>
+    <button class="btn" id="btnLog" type="button" hidden></button>
+    <button class="btn" id="btnInvite" type="button"></button>
+    <button class="btn" id="btnSet" type="button"></button>
+    <button class="btn" id="btnLeave" type="button"></button>
+  </div>
+</header>
+<div class="progress" id="progress"><i></i></div>
+
+<main>
+  <section class="stage" aria-label="Lousa">
+    <div class="frame" id="frame">
+      <div class="board locked" id="board">
+        <canvas id="cv" aria-label="Área de desenho"></canvas>
+        <div class="who" id="who" hidden></div>
+        <div class="hello" id="hello">
+          <div>
+            <h2 id="helloTitle">Ninguém desenhando agora</h2>
+            <p id="helloText"></p>
+            <div class="row">
+              <button class="btn primary" id="helloNew" type="button">Nova rodada</button>
+              <button class="btn ghost" id="helloInvite" type="button">Convidar pessoas</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tray" id="tray" aria-label="Ferramentas de desenho" hidden></div>
+      <form class="guessbar" id="guessbar" hidden autocomplete="off">
+        <input id="guessIn" maxlength="40" placeholder="Seu palpite" aria-label="Seu palpite" enterkeyhint="send" spellcheck="false">
+        <button class="btn primary" type="submit">Chutar</button>
+      </form>
+    </div>
+  </section>
+  <aside class="rank" aria-label="Ranking da sala">
+    <h2>Ranking</h2>
+    <p class="hint2">1 ponto para quem acerta primeiro e 1 para quem desenhou.</p>
+    <ol id="rankList"></ol>
+  </aside>
+</main>
+</section>
+<div class="sky" id="sky" aria-hidden="true"></div>
+
+<!-- Seu nome -->
+<dialog id="dlgName">
+  <form id="nameForm" novalidate>
+    <div class="dh"><h2 id="nameTitle">Seu nome</h2><button class="btn icon ghost" type="button" data-close aria-label="Fechar">✕</button></div>
+    <div class="db">
+      <label class="f" for="nameIn">Como você quer aparecer na sala<input id="nameIn" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="ex.: Rapha"></label>
+      <p class="hint" style="margin-top:10px">Sem cadastro: o nome vale só enquanto você estiver na sala.</p>
+      <p class="err" id="nameErr"></p>
+    </div>
+    <div class="df"><button class="btn ghost" type="button" data-close>Cancelar</button><button class="btn primary" type="submit" id="nameGo">Entrar</button></div>
+  </form>
+</dialog>
+
+<!-- Entrar em sala -->
+<dialog id="dlgJoin">
+  <form id="joinForm" novalidate>
+    <div class="dh"><h2>Entrar em sala</h2><button class="btn icon ghost" type="button" data-close aria-label="Fechar">✕</button></div>
+    <div class="db" style="display:grid;gap:12px">
+      <label class="f" for="joinCode">Código ou link da sala<input id="joinCode" autocomplete="off" spellcheck="false" placeholder="ex.: K7QM2P"></label>
+      <label class="f" for="joinName">Seu nome<input id="joinName" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="ex.: Rapha"></label>
+      <p class="err" id="joinErr" style="margin:0"></p>
+    </div>
+    <div class="df"><button class="btn ghost" type="button" data-close>Cancelar</button><button class="btn primary" type="submit" id="joinGo">Entrar</button></div>
+  </form>
+</dialog>
+
+<!-- Convidar -->
+<dialog id="dlgInvite">
+  <form id="inviteForm" novalidate>
+    <div class="dh"><h2>Convidar pessoas</h2><button class="btn icon ghost" type="button" data-close aria-label="Fechar">✕</button></div>
+    <div class="db">
+      <p class="hint">Mande o link: quem abrir escolhe um nome e já entra na sala, sem senha.</p>
+      <div id="inviteLinks"></div>
+      <p class="hint" id="inviteNote" style="margin:4px 0 0"></p>
+    </div>
+    <div class="df"><button class="btn primary" type="button" data-close>Pronto</button></div>
+  </form>
+</dialog>
+
+<!-- Nova rodada -->
+<dialog id="dlgNew">
+  <form id="newForm" novalidate>
+    <div class="dh"><h2>Nova rodada</h2><button class="btn icon ghost" type="button" data-close aria-label="Fechar">✕</button></div>
+    <div class="db">
+      <label class="f" for="secret">Palavra secreta
+        <input id="secret" type="text" name="palavra-secreta" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore maxlength="40" placeholder="ex.: guarda-chuva">
+      </label>
+      <p class="hint" id="newInfo" style="margin-top:10px"></p>
+      <p class="err" id="newErr"></p>
+    </div>
+    <div class="df">
+      <button class="btn ghost" type="button" id="newToSet">Configurações de IA</button>
+      <button class="btn primary" type="submit">Começar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Configurações -->
+<dialog id="dlgSet">
+  <form id="setForm" novalidate>
+    <div class="dh"><h2>Configurações de IA</h2><button class="btn icon ghost" type="button" data-close aria-label="Fechar">✕</button></div>
+    <div class="db">
+      <h3>Suas IAs</h3>
+      <p class="hint">Qualquer API compatível com OpenAI (<code>/chat/completions</code>). O modelo precisa aceitar imagem. Elas entram chutando nas rodadas em que <b>você</b> desenha. Chaves e endereços ficam só neste navegador; a sala vê só o nome no jogo (ou o do modelo, se ficar vazio).</p>
+      <div id="aiList"></div>
+      <button class="btn ghost" type="button" id="addAi">+ Adicionar IA</button>
+
+      <h3 style="margin-top:24px">Regras</h3>
+      <div class="rules">
+        <label class="f" for="r-duration">Tempo da rodada (s)<input id="r-duration" data-r="duration" type="number" min="15" max="900" step="5"></label>
+        <label class="f" for="r-lang">Idioma dos palpites<input id="r-lang" data-r="lang" type="text"></label>
+        <label class="f" for="r-imgSize">Tamanho da imagem enviada
+          <select id="r-imgSize" data-r="imgSize"><option value="256">256 px (mais rápido)</option><option value="384">384 px</option><option value="512">512 px</option><option value="768">768 px (mais detalhe)</option></select></label>
+        <label class="f" for="r-perReply">Palpites por resposta<input id="r-perReply" data-r="perReply" type="number" min="1" max="5" step="1"></label>
+        <label class="f" for="r-parallel">Pedidos simultâneos por IA<input id="r-parallel" data-r="parallel" type="number" min="1" max="4" step="1"></label>
+        <label class="f" for="r-effort">Raciocínio das IAs
+          <select id="r-effort" data-r="effort"><option value="min">Mínimo (mais rápido)</option><option value="default">Padrão do modelo</option></select></label>
+        <label class="f" for="r-minInterval">Intervalo mínimo entre pedidos (ms)<input id="r-minInterval" data-r="minInterval" type="number" min="0" max="10000" step="100"></label>
+      </div>
+      <label class="check"><input type="checkbox" data-r="shareWrong"> As IAs veem os palpites errados das outras (sem saber de quem)</label>
+      <label class="check"><input type="checkbox" data-r="letterHint"> Dica: contar às IAs quantas letras a palavra tem</label>
+      <p class="hint" style="margin-top:6px">Um novo pedido sai assim que o desenho muda, até o limite de pedidos simultâneos. Mais pedidos e mais palpites por resposta deixam o jogo mais rápido, mas gastam mais da API.</p>
+      <p class="mode" id="modeLine"></p>
+    </div>
+    <div class="df"><button class="btn primary" type="button" data-close>Pronto</button></div>
+  </form>
+</dialog>
+
+<!-- Resultado -->
+<dialog id="dlgRes">
+  <form id="resForm" novalidate>
+    <div class="dh"><h2 id="resTitle">Resultado</h2><button class="btn icon ghost" type="button" data-close aria-label="Fechar">✕</button></div>
+    <div class="db">
+      <p class="res-word" id="resWord"></p>
+      <p class="res-sub" id="resSub"></p>
+      <h3>Placar</h3>
+      <div class="logbox" style="max-height:none"><table><thead><tr><th>Participante</th><th class="n">Palpites</th><th class="n" title="respondidos / enviados">Pedidos</th><th class="n">Erros</th><th class="n">1º palpite (média)</th></tr></thead><tbody id="resStats"></tbody></table></div>
+      <h3 style="margin-top:18px">Log das palavras faladas</h3>
+      <div class="logbox"><table><thead><tr><th class="n">Tempo</th><th>Quem</th><th>Palpite</th></tr></thead><tbody id="resLog"></tbody></table></div>
+    </div>
+    <div class="df">
+      <span class="small" id="copyMsg" style="margin-right:auto;align-self:center"></span>
+      <button class="btn ghost" type="button" id="copyLog">Copiar log</button>
+      <button class="btn ghost" type="button" data-close>Ver desenho</button>
+      <button class="btn primary" type="button" id="resNew">Nova rodada</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="presets">
+  <option value="https://api.openai.com/v1">OpenAI</option>
+  <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+  <option value="https://api.groq.com/openai/v1">Groq</option>
+  <option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option>
+  <option value="https://api.x.ai/v1">xAI</option>
+  <option value="https://api.mistral.ai/v1">Mistral</option>
+  <option value="https://api.together.xyz/v1">Together</option>
+  <option value="http://localhost:11434/v1">Ollama (local)</option>
+  <option value="http://localhost:1234/v1">LM Studio (local)</option>
+</datalist>
+
+<script>
+{
+/* ---------- utilidades ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const fmt = ms => { const s = Math.ceil(Math.max(0, ms) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const p2 = n => String(n).padStart(2, '0');
+const fmtClock = ms => { ms = Math.max(0, Math.floor(ms)); return p2(Math.floor(ms / 60000)) + ':' + p2(Math.floor(ms / 1000) % 60) + '.' + p2(Math.floor(ms / 10) % 100); };
+const fmtD = ms => { const s = Math.max(0, ms) / 1000; return Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
+const I = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  pen: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+  eraser: '<path d="M8 20h12"/><path d="M5 15l9-9 5 5-8 8H8z"/><path d="M9.5 10.5l5 5"/>',
+  fill: '<path d="M4 11l7-7 7 7-7 7z"/><path d="M4 11h14"/><path d="M20 15c0 1.6 1 2.4 1 3.4a1 1 0 0 1-2 0c0-1 1-1.8 1-3.4z"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.2 6.3C3.6 8 2 12 2 12s4 7 10 7c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.2M21 20c0-2.6-1.6-4.9-4-5.7"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>'
+};
+
+/* ---------- configuração ---------- */
+const LS = 'lousa-vs-ias:v1';
+const DEF = { v: 2, ais: [], duration: 120, lang: 'português do Brasil', shareWrong: true, letterHint: false, parallel: 2, perReply: 3, effort: 'min', minInterval: 0, imgSize: 512, compat: {} };
+let cfg, stored = {};
+try { stored = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) {}
+cfg = { ...DEF, ...stored };
+if (!Array.isArray(cfg.ais)) cfg.ais = [];
+if (!cfg.compat || typeof cfg.compat !== 'object') cfg.compat = {};
+if (stored.ais && (+stored.v || 1) < 2) { if (+cfg.parallel === 1) cfg.parallel = 2; cfg.v = 2; try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) {} }
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) {} };
+const RT = new Map(); // estado de execução por IA (não salvo)
+// compat = o que cada API aceita; aprendido nos erros 400 e salvo por IA
+const COMPAT0 = () => ({ tok: 'max_tokens', temp: true, detail: true, maxTok: 400, stream: true, effort: 0 });
+const rt = ai => { if (!RT.has(ai.id)) RT.set(ai.id, { compat: { ...COMPAT0(), ...(cfg.compat[ai.id] || {}) }, guesses: [], said: new Set() }); return RT.get(ai.id); };
+const saveCompat = ai => { cfg.compat[ai.id] = rt(ai).compat; save(); };
+const forget = id => { RT.delete(id); delete cfg.compat[id]; };
+const hostOf = u => { try { return new URL(u).host; } catch (e) { return u || 'sem URL'; } };
+function labelMap(list) {
+  const seen = {};
+  return new Map(list.map(a => { const l = (a.name || '').trim() || ((a.model || 'sem modelo') + ' · ' + hostOf(a.baseUrl)); seen[l] = (seen[l] || 0) + 1; return [a.id, seen[l] > 1 ? l + ' #' + seen[l] : l]; }));
+}
+const activeAis = () => cfg.ais.filter(a => a.enabled && a.baseUrl.trim() && a.model.trim());
+
+/* ---------- lousa ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d', { willReadFrequently: true });
+const W = 1000, H = 750; cv.width = W; cv.height = H;
+const COLORS = [['#14161c','Preto'],['#8a8f98','Cinza'],['#e63946','Vermelho'],['#ff70a6','Rosa'],['#f77f00','Laranja'],['#f6c026','Amarelo'],['#2a9d4b','Verde'],['#1d6fe8','Azul'],['#7b2cbf','Roxo'],['#8d5524','Marrom']];
+const SIZES = [['s', 4, 'Fino'], ['m', 10, 'Médio'], ['l', 24, 'Grosso']];
+let tool = 'pen', color = COLORS[0][0], size = 10, drawing = false, last = null, version = 0;
+let undo = [], redo = [];
+const blank = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); };
+blank();
+const changed = () => { version++; };
+const grab = () => ctx.getImageData(0, 0, W, H);
+function pushUndo() { undo.push(grab()); if (undo.length > 15) undo.shift(); redo = []; syncTray(); }
+function doUndo() { if (!undo.length) return; redo.push(grab()); ctx.putImageData(undo.pop(), 0, 0); changed(); syncTray(); emitImg(); }
+function doRedo() { if (!redo.length) return; undo.push(grab()); ctx.putImageData(redo.pop(), 0, 0); changed(); syncTray(); emitImg(); }
+function clearBoard(keepHistory) { if (keepHistory) { pushUndo(); emitOp({ t: 'c' }); } else { undo = []; redo = []; } blank(); changed(); syncTray(); }
+
+const markerSvg = c => `<svg viewBox="0 0 24 64" aria-hidden="true"><path d="M8.5 3h7l2.5 7H6z" fill="${c}"/><rect x="4" y="9" width="16" height="17" rx="3" fill="${c}"/><rect x="5" y="26" width="14" height="35" rx="3" fill="#f6f8fb" stroke="#c3cad6"/><rect x="5" y="37" width="14" height="9" fill="${c}"/></svg>`;
+function buildTray() {
+  $('#tray').innerHTML =
+    `<div class="group" role="group" aria-label="Cores">${COLORS.map(([c, n]) => `<button class="marker" type="button" data-color="${c}" aria-label="${n}" title="${n}">${markerSvg(c)}</button>`).join('')}
+      <label class="tool swatch" title="Outra cor" aria-label="Outra cor"><span></span><input type="color" id="customColor" value="#00a6a6"></label></div>
+     <div class="group" role="group" aria-label="Ferramentas">
+      <button class="tool" type="button" data-tool="pen" title="Caneta (P)" aria-label="Caneta">${I(ICON.pen)}</button>
+      <button class="tool" type="button" data-tool="eraser" title="Borracha (E)" aria-label="Borracha">${I(ICON.eraser)}</button>
+      <button class="tool" type="button" data-tool="fill" title="Balde de tinta (G)" aria-label="Balde de tinta">${I(ICON.fill)}</button></div>
+     <div class="group" role="group" aria-label="Espessura">${SIZES.map(([k, v, n], i) => `<button class="tool" type="button" data-size="${v}" title="${n} (${i + 1})" aria-label="Traço ${n}"><i style="width:${[6, 12, 20][i]}px;height:${[6, 12, 20][i]}px"></i></button>`).join('')}</div>
+     <div class="group" role="group" aria-label="Ações">
+      <button class="tool" type="button" id="tUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">${I(ICON.undo)}</button>
+      <button class="tool" type="button" id="tRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer">${I(ICON.redo)}</button>
+      <button class="tool" type="button" id="tClear" title="Limpar lousa" aria-label="Limpar lousa">${I(ICON.trash)}</button></div>`;
+  $('#tray').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.color) { color = b.dataset.color; if (tool === 'eraser') tool = 'pen'; }
+    else if (b.dataset.tool) tool = b.dataset.tool;
+    else if (b.dataset.size) size = +b.dataset.size;
+    else if (b.id === 'tUndo') doUndo();
+    else if (b.id === 'tRedo') doRedo();
+    else if (b.id === 'tClear') clearBoard(true);
+    syncTray();
+  });
+  $('#customColor').addEventListener('input', e => { color = e.target.value.toLowerCase(); if (tool === 'eraser') tool = 'pen'; syncTray(); });
+  syncTray();
+}
+function syncTray() {
+  $$('.marker').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color === color && tool !== 'eraser')));
+  $$('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
+  $$('[data-size]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.size === size)));
+  const u = $('#tUndo'), r = $('#tRedo'); if (u) { u.disabled = !undo.length; r.disabled = !redo.length; }
+  const sw = $('.swatch span'); if (sw) sw.style.boxShadow = COLORS.some(c => c[0] === color) ? 'inset 0 0 0 2px #fff' : `inset 0 0 0 2px #fff,0 0 0 3px ${color}`;
+}
+const lineW = () => tool === 'eraser' ? size * 2.6 : size;
+const curColor = () => tool === 'eraser' ? '#ffffff' : color;
+const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+function drawDot(p, c, w) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p.x, p.y, w / 2, 0, Math.PI * 2); ctx.fill(); }
+function drawSeg(a, b, c, w) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+const R1 = v => Math.round(v * 10) / 10;
+cv.addEventListener('pointerdown', e => {
+  if (!iDraw() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const p = pos(e);
+  if (tool === 'fill') { pushUndo(); floodFill(Math.floor(p.x), Math.floor(p.y), color); changed(); emitImg(); return; }
+  pushUndo(); drawing = true; last = p; cv.setPointerCapture(e.pointerId);
+  const c = curColor(), w = lineW(); drawDot(p, c, w); emitOp({ t: 'd', p: [R1(p.x), R1(p.y)], c, w }); changed();
+});
+cv.addEventListener('pointermove', e => {
+  if (!drawing) return;
+  if (!iDraw()) { drawing = false; return; }
+  const c = curColor(), w = lineW(), evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of (evs.length ? evs : [e])) { const p = pos(ev); drawSeg(last, p, c, w); emitOp({ t: 's', a: [R1(last.x), R1(last.y)], b: [R1(p.x), R1(p.y)], c, w }); last = p; }
+  changed();
+});
+const endStroke = () => { drawing = false; last = null; };
+cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke); cv.addEventListener('lostpointercapture', endStroke);
+
+function floodFill(x, y, hex) {
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  const img = ctx.getImageData(0, 0, W, H), d = img.data, k0 = (y * W + x) * 4;
+  const tr = d[k0], tg = d[k0 + 1], tb = d[k0 + 2];
+  if (Math.abs(tr - r) + Math.abs(tg - g) + Math.abs(tb - b) < 8) return;
+  const TOL = 110, seen = new Uint8Array(W * H);
+  const ok = i => !seen[i] && Math.abs(d[i * 4] - tr) + Math.abs(d[i * 4 + 1] - tg) + Math.abs(d[i * 4 + 2] - tb) <= TOL;
+  const stack = [x, y];
+  while (stack.length) {
+    const py = stack.pop(); let px = stack.pop(), i = py * W + px;
+    while (px > 0 && ok(i - 1)) { px--; i--; }
+    let up = false, down = false;
+    while (px < W && ok(i)) {
+      seen[i] = 1; const k = i * 4; d[k] = r; d[k + 1] = g; d[k + 2] = b; d[k + 3] = 255;
+      if (py > 0) { if (ok(i - W)) { if (!up) { stack.push(px, py - 1); up = true; } } else up = false; }
+      if (py < H - 1) { if (ok(i + W)) { if (!down) { stack.push(px, py + 1); down = true; } } else down = false; }
+      px++; i++;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/* imagem enviada às IAs (cache por versão do desenho) */
+const snapCv = document.createElement('canvas'); let snapCache = { v: -1, size: 0, url: null };
+function snapshot() {
+  const s = +cfg.imgSize || 512;
+  if (snapCache.v === version && snapCache.size === s) return snapCache.url;
+  const w = s, h = Math.round(s * H / W); snapCv.width = w; snapCv.height = h;
+  const c = snapCv.getContext('2d', { willReadFrequently: true }); c.drawImage(cv, 0, 0, w, h);
+  const px = c.getImageData(0, 0, w, h).data; let ink = 0;
+  for (let i = 0; i < px.length && ink < 20; i += 16) if (px[i] < 232 || px[i + 1] < 232 || px[i + 2] < 232) ink++;
+  snapCache = { v: version, size: s, url: ink >= 20 ? snapCv.toDataURL('image/jpeg', 0.82) : null };
+  return snapCache.url;
+}
+
+/* ---------- conversa com as APIs ---------- */
+let PROXY = false, PORTS = [], rr = 0;
+const EFFORTS = ['none', 'minimal', 'low'];
+const endpoint = base => { const u = base.trim().replace(/\/+$/, ''); return /\/chat\/completions$/.test(u) ? u : u + '/chat/completions'; };
+function rawFetch(ai, url, body, signal) { // body undefined = GET
+  const method = body === undefined ? 'GET' : 'POST', headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (ai.apiKey.trim()) headers.Authorization = 'Bearer ' + ai.apiKey.trim();
+  const init = { method, headers, signal }; if (body !== undefined) init.body = JSON.stringify(body);
+  if (PROXY) { // várias portas: o navegador abre só 6 conexões por porta
+    const port = PORTS.length ? PORTS[rr++ % PORTS.length] : 0;
+    const base = port && String(port) !== location.port ? `${location.protocol}//${location.hostname}:${port}` : '';
+    return fetch(base + '/__proxy', { ...init, headers: { ...headers, 'X-Target-Url': url } });
+  }
+  return fetch(url, init);
+}
+const doFetch = (ai, body, signal) => rawFetch(ai, endpoint(ai.baseUrl), body, signal);
+async function readStream(res, onText) {
+  const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', text = '', finish = null, stop = false, raw = '', thinking = false;
+  const line1 = line => {
+    if (!line.startsWith('data:')) return;
+    const d = line.slice(5).trim(); if (d === '[DONE]') { stop = true; return; }
+    let j; try { j = JSON.parse(d); } catch (e) { return; }
+    if (j.error) throw Object.assign(new Error('Erro no streaming: ' + String(j.error.message || JSON.stringify(j.error)).slice(0, 160)), { inStream: true, noText: !text });
+    const ch = j.choices && j.choices[0]; let piece = '';
+    if (ch) { // formatos que os roteadores usam por aí
+      const d2 = ch.delta || ch.message || {};
+      piece = d2.content ?? d2.text ?? ch.text ?? '';
+      if (Array.isArray(piece)) piece = piece.map(p => (p && (p.text || p.content)) || '').join('');
+      if (d2.reasoning_content || d2.reasoning) thinking = true;
+      if (ch.finish_reason) finish = ch.finish_reason;
+    } else if (/output_text\.delta$/.test(j.type || '') && typeof j.delta === 'string') piece = j.delta;
+    if (typeof piece === 'string' && piece) { text += piece; if (onText && onText(text, false)) stop = true; }
+  };
+  try {
+    while (!stop) {
+      const { value, done } = await rd.read(); if (done) break;
+      const chunk = dec.decode(value, { stream: true }); buf += chunk; if (raw.length < 600) raw += chunk;
+      let i;
+      while (!stop && (i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); line1(line); }
+    }
+    if (!stop && buf.trim()) line1(buf.trim());
+  } finally { rd.cancel().catch(() => {}); }
+  return { text, finish, raw, thinking, stream: true };
+}
+// a API recusou algum parâmetro: ajusta o que ela aceita e tenta de novo
+function adapt(c, txt, body) {
+  let fixed = false;
+  if (/reasoning/i.test(txt) && body.reasoning_effort) { c.effort = c.effort < EFFORTS.length - 1 ? c.effort + 1 : null; fixed = true; }
+  else if (c.tok === 'max_tokens' && /max_tokens/i.test(txt)) { c.tok = 'max_completion_tokens'; fixed = true; }
+  else if (c.tok === 'max_completion_tokens' && /max_completion_tokens/i.test(txt)) { c.tok = null; fixed = true; }
+  if (c.detail && /detail/i.test(txt)) { c.detail = false; fixed = true; }
+  if (c.stream && /(^|[^a-z])stream/i.test(txt.replace(/^Erro no streaming:/, ''))) { c.stream = false; fixed = true; }
+  return fixed;
+}
+async function callChat(ai, mkMessages, signal, onText) {
+  const c = rt(ai).compat;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const body = { model: ai.model.trim(), messages: mkMessages(c), stream: !!c.stream };
+    if (c.tok) body[c.tok] = c.maxTok;
+    if (cfg.effort !== 'default' && c.effort != null) body.reasoning_effort = EFFORTS[c.effort];
+    let res;
+    try { res = await doFetch(ai, body, signal); }
+    catch (e) { if (signal.aborted) throw e; const err = new Error(PROXY ? 'Falha de rede: ' + e.message : 'Sem resposta (rede ou CORS). Tente rodar pelo server.js.'); err.net = true; throw err; }
+    if (res.ok) {
+      if (/event-stream/i.test(res.headers.get('content-type') || '')) {
+        try { return await readStream(res, onText); }
+        catch (e) { if (e.inStream && e.noText && !signal.aborted && adapt(c, e.message, body)) { saveCompat(ai); continue; } throw e; }
+      }
+      const j = await res.json(), ch = j && j.choices && j.choices[0]; let t = ch && ch.message && ch.message.content;
+      if (Array.isArray(t)) t = t.map(p => p.text || '').join('');
+      return { text: t || '', finish: ch && ch.finish_reason, raw: JSON.stringify(j).slice(0, 300), thinking: !!(ch && ch.message && (ch.message.reasoning_content || ch.message.reasoning)), stream: false };
+    }
+    const txt = await res.text().catch(() => '');
+    if ((res.status === 400 || res.status === 422) && adapt(c, txt, body)) { saveCompat(ai); continue; }
+    // resposta vazia: o modelo gastou os tokens pensando -> mais espaço e tenta de novo na hora
+    if (res.status >= 500 && /empty|no (usable )?output|usable output/i.test(txt) && c.tok && c.maxTok < 4096) { c.maxTok = Math.min(c.maxTok * 4, 4096); saveCompat(ai); continue; }
+    let msg = txt; try { const j = JSON.parse(txt); msg = (j.error && (j.error.message || j.error)) || j.message || txt; } catch (e) {}
+    const err = new Error('HTTP ' + res.status + ': ' + String(msg).slice(0, 160)); err.status = res.status;
+    err.retryAfter = +res.headers.get('retry-after') || 0; throw err;
+  }
+  throw new Error('A API recusou os parâmetros da requisição.');
+}
+
+/* ---------- leitura dos palpites ---------- */
+const SEP = /\n|[,;|/]|\.\s|\s+ou\s+|\s+or\s+/i;
+function stripThink(t) {
+  t = String(t || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+  if (/<\/think>/i.test(t)) t = t.split(/<\/think>/i).pop();
+  const k = t.search(/<think>/i); return k >= 0 ? t.slice(0, k) : t;
+}
+const cleanItem = s => s.trim().replace(/^\s*(\d+[.)]|[-*•])\s*/, '').replace(/^(palpites?|respostas?|chutes?|palavras?|guess(es)?|answers?|words?)\s*\d*\s*[:\-–=]\s*/i, '')
+  .replace(/[*_`"“”‘’«»()[\]{}]/g, ' ').replace(/[.!?:]+$/, '').replace(/\s+/g, ' ').trim();
+function splitItems(text, final) { // final=false: o último pedaço ainda pode estar chegando
+  const parts = stripThink(text).replace(/(^|\n)\s*\d+[.)]\s+/g, '$1').split(SEP);
+  if (!final) { const tail = parts.pop() || ''; if (tail.trim().split(/\s+/).length > 14) parts.push(tail); }
+  return parts.map(cleanItem).filter(x => x && /[\p{L}\p{N}]/u.test(x)).map(x => x.split(' ').slice(0, 14).join(' '));
+}
+const shortOf = g => { const w = g.split(' '); return w.length > 6 ? w.slice(0, 6).join(' ') + '…' : g; };
+const parseGuess = t => { const it = splitItems(t, true); return it.length ? shortOf(it[0]) : ''; };
+const STOP = new Set(['o','a','os','as','um','uma','uns','umas','the','an','el','la','los','las']);
+const norm = s => { const w = String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean); return (w.length > 1 ? w.filter(x => !STOP.has(x)) : w).join(' '); };
+const stem = s => s.split(' ').map(w => w.length < 4 ? w : w.replace(/(oes|aes)$/, 'ao').replace(/ais$/, 'al').replace(/s$/, '').replace(/e$/, '')).join(' ');
+const keyOf = s => stem(norm(s)).split(' ').filter(Boolean);
+// acerto: a palavra secreta aparece inteira dentro do palpite ("um gato", "Gatos", "vejo uma plateia")
+function isHit(g, secret) {
+  const a = keyOf(g), b = keyOf(secret); if (!a.length || !b.length) return false;
+  for (let i = 0; i + b.length <= a.length; i++) if (b.every((w, k) => a[i + k] === w)) return true;
+  return false;
+}
+const perReply = () => Math.min(5, Math.max(1, +cfg.perReply || 1));
+
+function buildMessages(ai, img, c, r) {
+  const N = perReply(), R = rt(ai);
+  const mine = R.guesses.slice(-30), minN = new Set(mine.map(norm));
+  const others = cfg.shareWrong && r ? r.wrong.filter(w => !minN.has(norm(w))).slice(-40) : [];
+  const sys = 'Você joga um jogo de adivinhar desenhos (estilo Gartic). Responda sempre só com palpites curtos, nunca com descrições.';
+  // as regras vão também na mensagem do usuário: alguns roteadores trocam o prompt de sistema
+  let txt = `Um humano está desenhando ao vivo, nesta imagem, uma palavra secreta. Adivinhe qual é.
+REGRAS DA RESPOSTA:
+- ${N > 1 ? `Escreva ${N} palpites diferentes, do mais provável para o menos provável, separados por vírgula.` : 'Escreva 1 palpite.'}
+- Cada palpite é o NOME da coisa (1 a 3 palavras), em ${cfg.lang}.
+- Pense no que o desenho representa como um todo (a cena, o conjunto), não só nas formas.
+- Não descreva a imagem, não explique, não escreva frases.
+- Mesmo com o desenho no começo, chute.`;
+  if (r && cfg.letterHint) { const parts = norm(r.word).split(' '); txt += `\nDica: ${parts.length > 1 ? parts.length + ' palavras, com ' + parts.map(p => p.length).join(' + ') + ' letras' : parts[0].length + ' letras'}.`; }
+  if (mine.length) txt += `\nVocê já errou (não repita): ${mine.join(', ')}.`;
+  if (others.length) txt += `\nOutros jogadores já erraram (não repita): ${others.join(', ')}.`;
+  txt += N > 1 ? `\nResponda só as ${N} palavras separadas por vírgula, sem numerar e sem rótulos.` : '\nResponda só a palavra, sem rótulos.';
+  const image = { type: 'image_url', image_url: c.detail ? { url: img, detail: 'low' } : { url: img } };
+  return [{ role: 'system', content: sys }, { role: 'user', content: [{ type: 'text', text: txt }, image] }];
+}
+
+/* ---------- sala: conexão com o servidor ---------- */
+const NET = { code: null, pid: null, name: '', es: null, offset: 0, players: [], scores: [], round: null, last: null, ended: null };
+let prevPts = new Map();
+try { NET.pid = sessionStorage.getItem('lousa-pid'); if (!NET.pid) { NET.pid = uid() + uid(); sessionStorage.setItem('lousa-pid', NET.pid); } } catch (e) { NET.pid = uid() + uid(); }
+let PING = null;
+const srvNow = () => Date.now() + NET.offset;
+function iDraw() { return !!(NET.round && NET.round.active && NET.round.drawer === NET.pid); }
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let j = {}; try { j = await res.json(); } catch (e) {}
+  if (!res.ok) throw Object.assign(new Error((j.error && j.error.message) || 'Erro ' + res.status), { status: res.status });
+  return j;
+}
+const act = body => api('/api/act', { room: NET.code, pid: NET.pid, ...body });
+
+/* desenho: quem desenha manda os traços; os outros redesenham */
+let outQ = [], sending = false, keyVer = -1, lastKey = 0;
+function emitOp(op) { if (iDraw()) outQ.push(op); }
+function emitImg() { emitOp({ t: 'i', u: cv.toDataURL('image/png') }); }
+async function flush() {
+  if (!iDraw()) { outQ = []; return; }
+  if (sending) return;
+  const now = performance.now();
+  // de tempos em tempos uma foto inteira, para quem entrar no meio da rodada
+  if (version !== keyVer && now - lastKey > 2500 && !drawing) { outQ.push({ t: 'k', u: cv.toDataURL('image/png') }); keyVer = version; lastKey = now; }
+  if (!outQ.length) return;
+  const ops = outQ; outQ = []; sending = true;
+  try { await act({ type: 'draw', ops }); }
+  catch (e) { if (!e.status) outQ = ops.concat(outQ); } // falha de rede: tenta de novo
+  finally { sending = false; }
+}
+setInterval(flush, 60);
+let applyQ = Promise.resolve();
+const loadImg = u => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
+function applyOps(ops) {
+  applyQ = applyQ.then(async () => {
+    for (const o of ops || []) {
+      if (o.t === 's') drawSeg({ x: o.a[0], y: o.a[1] }, { x: o.b[0], y: o.b[1] }, o.c, o.w);
+      else if (o.t === 'd') drawDot({ x: o.p[0], y: o.p[1] }, o.c, o.w);
+      else if (o.t === 'c') blank();
+      else if ((o.t === 'i' || o.t === 'k') && /^data:image\//.test(o.u)) { const im = await loadImg(o.u); if (im) { blank(); ctx.drawImage(im, 0, 0, W, H); } }
+    }
+    changed();
+  }).catch(() => {});
+}
+function resetBoard() { applyQ = applyQ.then(() => { blank(); undo = []; redo = []; changed(); syncTray(); }); }
+
+function connect() {
+  if (NET.es) NET.es.close();
+  const es = new EventSource('/api/events?' + new URLSearchParams({ room: NET.code, pid: NET.pid, name: NET.name }));
+  NET.es = es;
+  es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } onMsg(m); };
+  es.onopen = () => { $('#conn').hidden = true; };
+  es.onerror = async () => {
+    if (NET.es !== es) return;
+    $('#conn').hidden = false;
+    if (es.readyState !== 2) return; // o navegador já está reconectando
+    const code = NET.code;
+    try { await api('/api/room?code=' + code); setTimeout(() => { if (NET.es === es) connect(); }, 2000); }
+    catch (err) { if (NET.es === es) { leaveRoom(true); lobbyNote(`A sala ${code} não existe mais.`); } }
+  };
+}
+function onMsg(m) {
+  if (typeof m.now === 'number') NET.offset = m.now - Date.now();
+  switch (m.type) {
+    case 'state': {
+      const wasDrawing = !!(eng && eng.active && iDraw());
+      NET.players = m.players || []; NET.scores = m.scores || []; NET.name = m.name || NET.name; NET.last = m.last || null; NET.round = m.round;
+      NET.ended = !m.round && m.last ? { startAt: m.last.startAt, endAt: m.last.endAt } : null;
+      if (!(wasDrawing && iDraw())) { resetBoard(); applyOps([...(m.key ? [{ t: 'k', u: m.key }] : []), ...(m.ops || [])]); }
+      if (iDraw() && (!eng || !eng.active) && m.round.word) startEngine(m.round.word); // recarregou a página no meio da própria rodada
+      if (!iDraw()) stopEngine();
+      syncRoomUI(); break;
+    }
+    case 'full': leaveRoom(true); lobbyNote('Essa sala está cheia.'); break;
+    case 'players': NET.players = m.players || []; syncRoomUI(); break;
+    case 'scores': NET.scores = m.scores || []; renderRank(true); break;
+    case 'round': {
+      NET.round = m.round; NET.last = null; NET.ended = null;
+      resetBoard(); outQ = []; keyVer = -1; lastKey = performance.now();
+      $('#sky').innerHTML = ''; live.clear(); $('#sky').classList.remove('done'); $('#frame').classList.remove('win');
+      ['#dlgRes', '#dlgNew'].forEach(sel => { if ($(sel).open) $(sel).close(); });
+      if (iDraw()) startEngine(m.round.word); else stopEngine();
+      syncRoomUI();
+      if (!iDraw() && !document.querySelector('dialog[open]')) setTimeout(() => $('#guessIn').focus(), 50);
+      break;
+    }
+    case 'draw': if (!iDraw()) applyOps(m.ops); break;
+    case 'guess': popBubble(m.word, false); if (eng && eng.active) addWrong(m.word); break;
+    case 'end': {
+      const res = m.result; NET.last = res; NET.round = null; NET.ended = { startAt: res.startAt, endAt: res.endAt };
+      stopEngine(); $('#guessIn').blur();
+      if (res.reason === 'win' && res.winner) { $('#frame').classList.add('win'); $('#sky').classList.add('done'); popBubble(res.winner.word, true); }
+      syncRoomUI();
+      setTimeout(() => { if (NET.last === res) showResult(res); }, res.reason === 'win' ? 1100 : 300);
+      break;
+    }
+  }
+}
+
+/* ---------- motor das IAs (roda no navegador de quem desenha) ---------- */
+let eng = null, wordHidden = false;
+function aiLabels(list) { // a sala vê o nome escolhido, ou o nome do modelo
+  const seen = {};
+  return new Map(list.map(a => { const l = (a.name || '').trim().slice(0, 40) || a.model.trim() || 'IA'; seen[l] = (seen[l] || 0) + 1; return [a.id, seen[l] > 1 ? l + ' #' + seen[l] : l]; }));
+}
+function startEngine(word) {
+  stopEngine();
+  const ais = activeAis();
+  RT.forEach(v => { v.guesses = []; v.said = new Set(); });
+  eng = { word, active: true, ais, stats: new Map(), lanes: new Map(), labels: aiLabels(ais), wrong: [], wrongSet: new Set(), ctrls: new Set() };
+  ais.forEach(ai => {
+    eng.stats.set(ai.id, { guesses: 0, errors: 0, lat: [], total: [], sent: 0, done: 0, empty: 0, lastErr: '' });
+    eng.lanes.set(ai.id, { inflight: 0, lastLaunch: -1e9, lastEnd: -1e9, lastVer: -1, waitUntil: 0, fails: 0, avg: 0 });
+  });
+}
+function stopEngine() { if (!eng || !eng.active) return; eng.active = false; eng.ctrls.forEach(c => c.abort()); eng.ctrls.clear(); }
+function addWrong(w) { const n = norm(w); if (n && !eng.wrongSet.has(n)) { eng.wrongSet.add(n); eng.wrong.push(w); } }
+// a cada 100 ms: quem tem vaga e algo novo para ver ganha um pedido com a imagem atual
+function pump(r) {
+  const now = performance.now(), maxPar = Math.min(4, Math.max(1, +cfg.parallel || 1)), minGap = Math.max(0, +cfg.minInterval || 0);
+  let img;
+  for (const ai of r.ais) {
+    const L = r.lanes.get(ai.id);
+    if (L.inflight >= maxPar || now < L.waitUntil) continue;
+    if (L.inflight > 0) {
+      if (L.lastVer === version) continue;
+      if (now - L.lastLaunch < Math.max(500, minGap, (L.avg || 2500) / maxPar)) continue;
+    } else if (now - L.lastEnd < minGap) continue;
+    if (img === undefined) img = snapshot();
+    if (!img) return;
+    launch(ai, L, img, r);
+  }
+}
+function launch(ai, L, img, r) {
+  const st = r.stats.get(ai.id), R = rt(ai), N = perReply(), ctrl = new AbortController(), t0 = performance.now();
+  r.ctrls.add(ctrl); L.inflight++; L.lastLaunch = t0; L.lastVer = version; st.sent++;
+  let used = 0, first = 0;
+  const emit = (text, final) => { // solta cada palpite assim que ele termina de chegar
+    if (!r.active) return true;
+    const items = splitItems(text, final);
+    while (used < items.length && used < N) {
+      if (!first) { first = performance.now() - t0; st.lat.push(first); L.avg = L.avg ? L.avg * 0.6 + first * 0.4 : first; }
+      onAiGuess(ai, items[used++], r);
+      if (!r.active) return true;
+    }
+    return used >= N;
+  };
+  callChat(ai, c => buildMessages(ai, img, c, r), ctrl.signal, emit).then(out => {
+    if (!r.active) return;
+    emit(out.text, true); L.fails = 0; st.done++; st.total.push(performance.now() - t0);
+    if (!first) { // respondeu, mas nenhum palpite saiu: conta e tenta se adaptar
+      st.empty++;
+      const txt = stripThink(out.text).trim();
+      if (txt) st.lastErr = `Resposta sem palpite legível: “${txt.slice(0, 60)}”`;
+      else if (out.finish === 'length' || out.thinking) { st.lastErr = 'Resposta vazia: o modelo gastou os tokens pensando'; if (R.compat.tok && R.compat.maxTok < 4096) { R.compat.maxTok = Math.min(R.compat.maxTok * 4, 4096); saveCompat(ai); } }
+      else if (out.stream && R.compat.stream && st.empty >= 2) { R.compat.stream = false; saveCompat(ai); st.lastErr = 'Streaming veio sem texto; passei a pedir sem streaming'; }
+      else st.lastErr = 'Resposta vazia' + (out.stream ? ' no streaming' : '') + (out.raw ? `: ${out.raw.replace(/\s+/g, ' ').slice(0, 90)}` : '');
+    }
+  }).catch(e => {
+    if (ctrl.signal.aborted || !r.active) return;
+    L.fails++; st.errors++; st.lastErr = e.message;
+    L.waitUntil = performance.now() + (e.retryAfter ? Math.min(30, e.retryAfter) * 1000 : Math.min(8000, 400 * 2 ** L.fails));
+  }).finally(() => { L.inflight--; L.lastEnd = performance.now(); r.ctrls.delete(ctrl); });
+}
+function onAiGuess(ai, g, r) {
+  if (!r.active) return;
+  const n = norm(g), R = rt(ai); if (!n || R.said.has(n)) return; // mesma IA repetindo: ignora
+  R.said.add(n);
+  const short = shortOf(g); r.stats.get(ai.id).guesses++; R.guesses.push(short);
+  act({ type: 'guess', ai: r.labels.get(ai.id), word: g, short }).catch(() => {});
+}
+
+/* ---------- relógio e tempo ---------- */
+function onTick() {
+  const r = NET.round, bar = $('#progress');
+  if (r && r.active) {
+    const rem = r.dur - (srvNow() - r.startAt);
+    $('#left').textContent = 'restam ' + fmt(rem);
+    bar.className = 'progress' + (rem <= 15000 ? ' low' : '');
+    bar.firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, rem / r.dur))})`;
+    $('#clock').classList.toggle('low', rem <= 15000);
+  } else {
+    $('#left').textContent = NET.last ? 'rodada encerrada' : `rodada de ${fmt(Math.max(15, +cfg.duration || 120) * 1000)}`;
+    bar.className = 'progress'; bar.firstElementChild.style.transform = 'scaleX(0)'; $('#clock').classList.remove('low');
+  }
+  if (eng && eng.active) pump(eng);
+}
+setInterval(onTick, 100);
+function clockLoop() { // minutos:segundos.centésimos
+  const r = NET.round; let ms = 0, idle = true;
+  if (r && r.active) { ms = Math.min(r.dur, srvNow() - r.startAt); idle = false; }
+  else if (NET.ended) ms = NET.ended.endAt - NET.ended.startAt;
+  const el = $('#clock'), t = fmtClock(ms); if (el.textContent !== t) el.textContent = t; el.classList.toggle('idle', idle);
+  requestAnimationFrame(clockLoop);
+}
+
+/* ---------- balões ---------- */
+const live = new Set(); // balões visíveis: {el,x,y,w,h}
+const TINTS = ['#ffffff', '#ffffff', '#fff3b0', '#d9f3ff', '#ffe0ec', '#e2fbd7', '#efe5ff'];
+function popBubble(word, win) {
+  const sky = $('#sky');
+  const el = document.createElement('div'); el.className = 'bubble' + (win ? ' win' : ''); el.textContent = word;
+  el.style.setProperty('--r', (Math.random() * 12 - 6).toFixed(1) + 'deg');
+  if (!win) {
+    el.style.setProperty('--fs', (20 + Math.random() * 12).toFixed(0) + 'px');
+    el.style.setProperty('--bb', TINTS[Math.floor(Math.random() * TINTS.length)]);
+    el.style.setProperty('--tx', (Math.random() < .5 ? 16 + Math.random() * 14 : 56 + Math.random() * 14).toFixed(0) + '%');
+    el.style.setProperty('--life', (3.6 + Math.random() * 1.6).toFixed(2) + 's');
+  }
+  el.style.visibility = 'hidden'; sky.appendChild(el);
+  const bw = sky.clientWidth, bh = sky.clientHeight, ew = el.offsetWidth, eh = el.offsetHeight;
+  const top = Math.max(0, $('#progress').getBoundingClientRect().bottom) + 8; // não cobre o relógio
+  const bottom = !$('#guessbar').hidden ? Math.min(bh, $('#guessbar').getBoundingClientRect().top - 6) : bh; // nem a caixa de palpite
+  let x = (bw - ew) / 2, y = (bh - eh) / 2;
+  if (!win) { // sorteia vários lugares e fica com o que menos cobre os balões já visíveis
+    let best = Infinity;
+    for (let i = 0; i < 18 && best > 0; i++) {
+      const cx = 8 + Math.random() * Math.max(0, bw - ew - 16), cy = top + Math.random() * Math.max(0, bottom - eh - 30 - top);
+      let o = 0;
+      for (const b of live) o += Math.max(0, Math.min(cx + ew, b.x + b.w) - Math.max(cx, b.x)) * Math.max(0, Math.min(cy + eh, b.y + b.h) - Math.max(cy, b.y));
+      if (o < best) { best = o; x = cx; y = cy; }
+    }
+  }
+  el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.visibility = '';
+  if (win) return;
+  const rec = { el, x, y, w: ew, h: eh }; live.add(rec);
+  el.addEventListener('animationend', () => { live.delete(rec); el.remove(); });
+  const cap = Math.max(6, Math.min(28, Math.floor(bw * bh / 40000)));
+  while (live.size > cap) { const old = live.values().next().value; live.delete(old); old.el.classList.add('gone'); setTimeout(() => old.el.remove(), 260); }
+}
+
+/* ---------- tela da sala ---------- */
+function syncRoomUI() {
+  const r = NET.round, on = !!(r && r.active), me = iDraw();
+  $('#roomCode').textContent = NET.code || '';
+  renderRank(false);
+  const online = NET.players.filter(p => p.online).length;
+  $('#btnPeople').innerHTML = I(ICON.users) + `<span>${online} ${online === 1 ? 'pessoa' : 'pessoas'}</span>`;
+  $('#peopleList').innerHTML = NET.players.map(p => `<li><b><i class="dot${p.online ? '' : ' off'}"></i>${esc(p.name)}${p.id === NET.pid ? ' (você)' : ''}</b><span>${on && r.drawer === p.id ? 'desenhando' : p.online ? '' : 'saiu'}</span></li>`).join('');
+  $('#btnNew').hidden = on; $('#btnStop').hidden = !(on && me); $('#btnLog').hidden = on || !NET.last;
+  $('#wordChip').hidden = !(on && me);
+  if (on && me) $('#wordShow').textContent = wordHidden ? '•'.repeat(Math.min(r.word.length, 12)) : r.word.toUpperCase();
+  $('#tray').hidden = !(on && me); $('#guessbar').hidden = !(on && !me);
+  $('#board').classList.toggle('locked', !me);
+  const who = $('#who'); who.hidden = !on;
+  if (on) { const n = me ? (eng ? eng.ais.length : 0) : r.nAis; who.textContent = (me ? 'Você está desenhando' : `${r.drawerName} está desenhando`) + (n ? ` · ${n} IA${n > 1 ? 's' : ''} chutando` : ''); }
+  const hello = $('#hello'); hello.hidden = on;
+  if (!on) {
+    const L = NET.last, n = activeAis().length;
+    hello.classList.toggle('mini', !!L);
+    $('#helloTitle').textContent = L ? (L.reason === 'win' && L.winner ? `${L.winner.name} acertou!` : 'Ninguém acertou') : 'Ninguém desenhando agora';
+    $('#helloText').textContent = L ? `A palavra era “${L.word}”. Quem quiser desenhar agora clica em Nova rodada.`
+      : `Quem clicar em Nova rodada escreve a palavra secreta e desenha. ${n ? `Suas ${n} IA${n > 1 ? 's' : ''} entram chutando junto com quem estiver na sala.` : 'Você ainda não tem IAs: cadastre em IAs, ou jogue só com as pessoas da sala.'}`;
+  }
+}
+const syncHeader = syncRoomUI;
+function renderRank(animate) {
+  const online = new Map(NET.players.map(p => [p.id, p.online]));
+  const list = NET.scores.filter(e => e.ai || online.has(e.key.slice(2)) || e.pts > 0)
+    .sort((a, b) => b.pts - a.pts || a.ai - b.ai || a.name.localeCompare(b.name));
+  let pos = 0, lastPts = null;
+  $('#rankList').innerHTML = list.map((e, i) => {
+    if (e.pts !== lastPts) { pos = i + 1; lastPts = e.pts; }
+    const me = e.key === 'p:' + NET.pid, off = !e.ai && !online.get(e.key.slice(2));
+    const bump = animate && prevPts.has(e.key) && e.pts > prevPts.get(e.key);
+    return `<li class="${me ? 'me ' : ''}${off ? 'off ' : ''}${e.pts && pos === 1 ? 'lead ' : ''}${bump ? 'bump' : ''}"><span class="pos">${pos}º</span><span class="nm">${esc(e.name)}${e.ai ? '<span class="tag">IA</span>' : me ? '<span class="tag">você</span>' : ''}</span><span class="pts">${e.pts}</span></li>`;
+  }).join('') || '<li><span></span><span class="nm">Ninguém ainda</span><span></span></li>';
+  prevPts = new Map(NET.scores.map(e => [e.key, e.pts]));
+}
+function lobbyNote(t) { $('#lbNote').textContent = t || ''; }
+
+/* ---------- resultado ---------- */
+const REASONS = { win: 'Acertou!', time: 'Tempo esgotado', manual: 'Rodada encerrada', 'drawer-left': 'Quem desenhava saiu' };
+function showResult(res) {
+  res = res || NET.last; if (!res) return;
+  $('#resTitle').textContent = REASONS[res.reason] || 'Resultado';
+  $('#resWord').textContent = res.word.toUpperCase();
+  $('#resSub').innerHTML = (res.reason === 'win' && res.winner
+    ? `<b>${esc(res.winner.name)}</b>${res.winner.ai ? ' (IA)' : ''} acertou em <b>${fmtClock(res.winner.t)}</b>.`
+    : `Ninguém acertou. ${res.log.length ? 'Veja tudo o que foi falado.' : 'Nenhum palpite chegou.'}`) + ` Quem desenhou: ${esc(res.drawerName)}.`;
+  const rows = new Map();
+  for (const l of res.log) { const k = (l.ai ? 'ia:' : 'p:') + l.who, x = rows.get(k) || { who: l.who, ai: l.ai, n: 0, hit: false }; x.n++; if (l.hit) x.hit = true; rows.set(k, x); }
+  const mine = res.drawer === NET.pid && eng ? eng : null; // quem desenhou também vê erros e tempo das próprias IAs
+  if (mine) mine.ais.forEach(a => { const k = 'ia:' + mine.labels.get(a.id); if (!rows.has(k)) rows.set(k, { who: mine.labels.get(a.id), ai: true, n: 0, hit: false }); });
+  const statOf = who => { if (!mine) return null; const a = mine.ais.find(x => mine.labels.get(x.id) === who); return a ? mine.stats.get(a.id) : null; };
+  $('#resStats').innerHTML = [...rows.values()].sort((a, b) => b.hit - a.hit || b.n - a.n).map(x => {
+    const s = x.ai ? statOf(x.who) : null, mean = a => a.length ? a.reduce((p, q) => p + q, 0) / a.length : 0, sec = v => (v / 1000).toFixed(1).replace('.', ',') + ' s';
+    const avg = s ? mean(s.lat) : 0, notes = [];
+    if (s) {
+      const pending = s.sent - s.done - s.errors;
+      if (!s.done && pending > 0) notes.push(`${pending} pedido${pending > 1 ? 's' : ''} ainda sem resposta quando a rodada acabou (lento demais para ${fmtClock(res.endAt - res.startAt)})`);
+      else if (s.done && !avg) notes.push(`respondeu em ${sec(mean(s.total))} em média, mas sem palpite aproveitável`);
+      if (s.lastErr) notes.push(s.lastErr);
+    }
+    return `<tr class="${x.hit ? 'hit' : ''}"><td>${x.hit ? '🏆 ' : ''}${esc(x.who)} <span class="small">${x.ai ? 'IA' : 'pessoa'}</span>${notes.map(t => `<div class="small" style="color:var(--bad)">${esc(t)}</div>`).join('')}</td><td class="n">${x.n}</td><td class="n">${s ? `${s.done}/${s.sent}` : '—'}</td><td class="n">${s ? s.errors : '—'}</td><td class="n">${avg ? sec(avg) : '—'}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="small">Ninguém chutou.</td></tr>';
+  $('#resLog').innerHTML = res.log.length ? res.log.map(l => `<tr class="${l.hit ? 'hit' : ''}"><td class="n">${fmtClock(l.t)}</td><td>${esc(l.who)}${l.ai ? ' <span class="small">IA</span>' : ''}</td><td>${esc(l.word)}${l.hit ? ' ✓' : ''}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="small">Sem palpites nesta rodada.</td></tr>';
+  $('#copyMsg').textContent = '';
+  openDlg('#dlgRes');
+}
+async function copyText(text, input) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) { if (input) { input.select(); try { return document.execCommand('copy'); } catch (_) {} } return false; }
+}
+$('#copyLog').addEventListener('click', async () => {
+  const r = NET.last; if (!r) return;
+  const txt = [`Palavra: ${r.word}`, ...r.log.map(l => `${fmtClock(l.t)}\t${l.who}${l.ai ? ' (IA)' : ''}\t${l.word}${l.hit ? '\t✓' : ''}`)].join('\n');
+  $('#copyMsg').textContent = (await copyText(txt)) ? 'Log copiado.' : 'Não foi possível copiar.';
+});
+
+/* ---------- diálogos ---------- */
+function openDlg(sel) { const d = $(sel); if (!d.open) d.showModal(); }
+$$('dialog').forEach(d => {
+  d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); if (e.target === d) d.close(); });
+  d.querySelector('form').addEventListener('submit', e => e.preventDefault());
+});
+const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+const savedName = () => { try { return localStorage.getItem('lousa-nome') || ''; } catch (e) { return ''; } };
+const keepName = n => { try { localStorage.setItem('lousa-nome', n); } catch (e) {} };
+const parseCode = s => { s = String(s || '').trim(); const m = s.match(/sala=([A-Za-z0-9]+)/i); return (m ? m[1] : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+
+let nameCb = null;
+function askName(title, btn, cb) {
+  $('#nameTitle').textContent = title; $('#nameGo').textContent = btn; $('#nameIn').value = savedName(); $('#nameErr').textContent = '';
+  nameCb = cb; openDlg('#dlgName'); setTimeout(() => $('#nameIn').select(), 30);
+}
+$('#nameForm').addEventListener('submit', async () => {
+  const n = cleanName($('#nameIn').value);
+  if (!n) { $('#nameErr').textContent = 'Escreva um nome.'; $('#nameIn').focus(); return; }
+  keepName(n); const b = $('#nameGo'); b.disabled = true;
+  try { await nameCb(n); $('#dlgName').close(); } catch (e) { $('#nameErr').textContent = e.message; } finally { b.disabled = false; }
+});
+function openJoin() {
+  $('#joinCode').value = ''; $('#joinName').value = savedName(); $('#joinErr').textContent = '';
+  openDlg('#dlgJoin'); setTimeout(() => $('#joinCode').focus(), 30);
+}
+$('#joinForm').addEventListener('submit', async () => {
+  const code = parseCode($('#joinCode').value), n = cleanName($('#joinName').value);
+  if (code.length < 4) { $('#joinErr').textContent = 'Cole o link ou escreva o código da sala.'; $('#joinCode').focus(); return; }
+  if (!n) { $('#joinErr').textContent = 'Escreva seu nome.'; $('#joinName').focus(); return; }
+  keepName(n); const b = $('#joinGo'); b.disabled = true;
+  try { await joinRoom(code, n); $('#dlgJoin').close(); } catch (e) { $('#joinErr').textContent = e.status === 404 ? `Não achei a sala ${code}.` : e.message; } finally { b.disabled = false; }
+});
+async function createRoom(name) { const { code } = await api('/api/room', {}); enterRoom(code, name); }
+async function joinRoom(code, name) {
+  try { const j = await api('/api/room?code=' + encodeURIComponent(code)); enterRoom(j.code, name); }
+  catch (e) { if (e.status === 404) throw Object.assign(new Error(`Não achei a sala ${code}. Confira o link.`), { status: 404 }); throw e; }
+}
+function enterRoom(code, name) {
+  NET.code = code; NET.name = name; NET.round = null; NET.last = null; NET.ended = null; NET.players = []; NET.scores = []; prevPts = new Map();
+  history.replaceState(null, '', '?sala=' + code);
+  lobbyNote(''); $('#lobby').hidden = true; $('#room').hidden = false;
+  resetBoard(); $('#sky').innerHTML = ''; live.clear(); $('#frame').classList.remove('win');
+  connect(); syncRoomUI();
+}
+function leaveRoom(silent) {
+  if (NET.code && !silent) act({ type: 'leave' }).catch(() => {});
+  if (NET.es) { NET.es.close(); NET.es = null; }
+  stopEngine(); NET.code = null; NET.round = null; NET.last = null; NET.ended = null;
+  history.replaceState(null, '', location.pathname);
+  $$('dialog[open]').forEach(d => d.close()); $('#peoplePop').hidden = true;
+  $('#sky').innerHTML = ''; live.clear(); $('#room').hidden = true; $('#lobby').hidden = false;
+}
+function openInvite() {
+  const links = [], add = (u, label) => { if (!links.some(l => l.u === u)) links.push({ u, label }); };
+  const path = location.pathname.replace(/index\.html$/, '') + '?sala=' + NET.code;
+  const loop = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (PING && PING.publicUrl) add(PING.publicUrl + '/?sala=' + NET.code, 'Link público');
+  if (!loop) add(location.origin + path, 'Link desta sala');
+  if (PING) for (const ip of PING.lan || []) add(`${location.protocol}//${ip}:${PING.port}${path}`, /^100\./.test(ip) ? `Tailscale (${ip})` : `Rede local (${ip})`);
+  if (!links.length) add(location.origin + path, 'Só funciona neste computador');
+  $('#inviteLinks').innerHTML = links.map((l, i) => `<div class="linkrow"><label class="f" style="flex:1" for="lk${i}">${esc(l.label)}<input id="lk${i}" readonly value="${esc(l.u)}"></label><button class="btn ghost" type="button" data-copy="${i}">Copiar</button></div>`).join('');
+  $('#inviteNote').innerHTML = loop && !(PING && PING.publicUrl)
+    ? 'Esses links funcionam para quem está na mesma rede ou na mesma Tailscale (o Windows pode pedir para liberar o Node no firewall). Para gente de fora, rode o <code>server.js</code> num servidor e inicie com <code>PUBLIC_URL=https://seu-endereço</code>.' : '';
+  openDlg('#dlgInvite');
+}
+$('#inviteLinks').addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const inp = $('#lk' + b.dataset.copy), ok = await copyText(inp.value, inp);
+  b.textContent = ok ? 'Copiado!' : 'Selecione e copie'; setTimeout(() => { b.textContent = 'Copiar'; }, 1600);
+});
+$('#guessbar').addEventListener('submit', async e => {
+  e.preventDefault();
+  const i = $('#guessIn'), w = i.value.trim(); if (!w) return;
+  i.value = '';
+  try { await act({ type: 'guess', word: w }); }
+  catch (err) { i.placeholder = err.message; setTimeout(() => { i.placeholder = 'Seu palpite'; }, 1800); }
+});
+
+function openNew() {
+  if (NET.round && NET.round.active) return;
+  if ($('#dlgRes').open) $('#dlgRes').close();
+  const n = activeAis().length, people = NET.players.filter(p => p.online && p.id !== NET.pid).length;
+  $('#newInfo').textContent = `${n ? `${n} IA${n > 1 ? 's' : ''} sua${n > 1 ? 's' : ''}` : 'Nenhuma IA sua'}${people ? ` e ${people} pessoa${people > 1 ? 's' : ''} da sala` : ''} vão chutar. Ninguém recebe a palavra: as IAs veem só a imagem. Você terá ${fmt(Math.max(15, +cfg.duration || 120) * 1000)}.`;
+  $('#newErr').textContent = n || people ? '' : 'Ninguém para chutar ainda: cadastre IAs em Configurações de IA ou convide pessoas.';
+  $('#secret').value = ''; openDlg('#dlgNew'); setTimeout(() => $('#secret').focus(), 30);
+}
+$('#newForm').addEventListener('submit', async () => {
+  const w = $('#secret').value.trim();
+  if (!norm(w)) { $('#newErr').textContent = 'Escreva a palavra secreta.'; $('#secret').focus(); return; }
+  try { await act({ type: 'start', word: w, dur: Math.max(15, +cfg.duration || 120), nAis: activeAis().length }); $('#dlgNew').close(); }
+  catch (e) { $('#newErr').textContent = e.message; }
+});
+$('#newToSet').addEventListener('click', () => { $('#dlgNew').close(); openSet(); });
+
+/* ---------- configurações ---------- */
+function openSet() { renderAis(); renderRules(); renderMode(); openDlg('#dlgSet'); }
+function renderAis() {
+  const L = labelMap(cfg.ais);
+  $('#aiList').innerHTML = cfg.ais.length ? cfg.ais.map((a, i) => `
+    <div class="ai${a.enabled ? '' : ' off'}" data-id="${a.id}">
+      <div class="ai-top"><strong>IA ${i + 1} · <span data-label>${esc(L.get(a.id))}</span></strong>
+        <label class="check" style="min-height:32px"><input type="checkbox" data-k="enabled" ${a.enabled ? 'checked' : ''}> Ativa</label></div>
+      <label class="f" for="n-${a.id}">Nome no jogo<input id="n-${a.id}" data-k="name" type="text" maxlength="40" placeholder="${esc(a.model.trim() || 'ex.: Sonnet')} (se deixar vazio, usa o nome do modelo)" value="${esc(a.name || '')}" spellcheck="false"></label>
+      <div class="ai-grid">
+        <label class="f" for="u-${a.id}">Base URL<input id="u-${a.id}" data-k="baseUrl" type="url" list="presets" placeholder="https://api.openai.com/v1" value="${esc(a.baseUrl)}" spellcheck="false"></label>
+        <label class="f" for="k-${a.id}">API Key<span class="pw"><input id="k-${a.id}" data-k="apiKey" type="password" autocomplete="off" placeholder="sk-…" value="${esc(a.apiKey)}" spellcheck="false"><button type="button" data-eye aria-label="Mostrar chave">${I(ICON.eye)}</button></span></label>
+        <label class="f" for="m-${a.id}">Modelo<input id="m-${a.id}" data-k="model" type="text" list="ml-${a.id}" placeholder="gpt-4o-mini" value="${esc(a.model)}" spellcheck="false"><datalist id="ml-${a.id}"></datalist></label>
+      </div>
+      <div class="ai-row">
+        <button class="btn ghost" type="button" data-act="test">Testar</button>
+        <button class="btn ghost" type="button" data-act="models">Ver modelos</button>
+        <button class="btn ghost" type="button" data-act="dup">Duplicar</button>
+        <button class="btn ghost" type="button" data-act="del">Remover</button>
+        <span class="status" data-status></span>
+      </div>
+    </div>`).join('') : '<div class="empty-ai">Nenhuma IA ainda. Adicione quantas quiser: cada uma só precisa de Base URL, API Key e modelo.</div>';
+}
+function renderRules() {
+  $$('[data-r]').forEach(el => { const k = el.dataset.r; if (el.type === 'checkbox') el.checked = !!cfg[k]; else el.value = cfg[k]; });
+}
+function renderMode() {
+  $('#modeLine').innerHTML = PROXY
+    ? '<b>Conexão via proxy local</b> (server.js): as chamadas saem do seu computador, sem bloqueio de CORS.'
+    : '<b>Conexão direta do navegador.</b> Funciona com APIs que liberam CORS (OpenAI, OpenRouter, Groq…). Ollama precisa de <code>OLLAMA_ORIGINS=*</code>; no LM Studio, ative CORS. Se der erro de rede, rode <code>node server.js</code> e abra <code>http://localhost:5173</code>.';
+}
+$('#addAi').addEventListener('click', () => {
+  const prev = cfg.ais[cfg.ais.length - 1];
+  cfg.ais.push({ id: uid(), baseUrl: prev ? prev.baseUrl : '', apiKey: prev ? prev.apiKey : '', model: '', enabled: true });
+  save(); renderAis(); syncHeader();
+  const last = $$('#aiList .ai').pop(); if (last) $(prev ? '[data-k=model]' : '[data-k=baseUrl]', last).focus();
+});
+$('#aiList').addEventListener('input', e => {
+  const card = e.target.closest('.ai'), k = e.target.dataset.k; if (!card || !k) return;
+  const a = cfg.ais.find(x => x.id === card.dataset.id); if (!a) return;
+  a[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (k === 'baseUrl' || k === 'model') forget(a.id);
+  card.classList.toggle('off', !a.enabled);
+  const L = labelMap(cfg.ais); $$('#aiList .ai').forEach(c => { const s = $('[data-label]', c); if (s) s.textContent = L.get(c.dataset.id); });
+  save(); syncHeader();
+});
+$('#aiList').addEventListener('click', e => {
+  const eye = e.target.closest('[data-eye]');
+  if (eye) { const i = eye.previousElementSibling, show = i.type === 'password'; i.type = show ? 'text' : 'password'; eye.innerHTML = I(show ? ICON.eyeOff : ICON.eye); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const card = b.closest('.ai'), idx = cfg.ais.findIndex(x => x.id === card.dataset.id), a = cfg.ais[idx];
+  if (b.dataset.act === 'del') {
+    if (b.dataset.confirm) { cfg.ais.splice(idx, 1); forget(a.id); save(); renderAis(); syncHeader(); }
+    else { b.dataset.confirm = '1'; b.textContent = 'Confirmar remoção'; b.classList.replace('ghost', 'danger'); }
+  } else if (b.dataset.act === 'dup') {
+    cfg.ais.splice(idx + 1, 0, { ...a, id: uid() }); save(); renderAis(); syncHeader();
+    $('[data-k=model]', $$('#aiList .ai')[idx + 1]).focus();
+  } else if (b.dataset.act === 'test') testAi(a, $('[data-status]', card), b);
+  else if (b.dataset.act === 'models') listModels(a, card, b);
+});
+$$('[data-r]').forEach(el => el.addEventListener('input', () => {
+  const k = el.dataset.r;
+  cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' || k === 'imgSize' ? +el.value : el.value;
+  if (k === 'lang' && !String(cfg.lang).trim()) cfg.lang = DEF.lang;
+  save(); syncRoomUI();
+}));
+async function listModels(a, card, btn) {
+  const out = $('[data-status]', card);
+  if (!a.baseUrl.trim()) { out.className = 'status bad'; out.textContent = 'Preencha a Base URL.'; return; }
+  out.className = 'status'; out.textContent = 'Buscando modelos…'; btn.disabled = true;
+  const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const url = a.baseUrl.trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/models';
+    const res = await rawFetch(a, url, undefined, ctrl.signal);
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' ao listar modelos');
+    const j = await res.json(), ids = (j.data || j.models || []).map(m => typeof m === 'string' ? m : m.id || m.name).filter(Boolean).sort();
+    $('#ml-' + a.id).innerHTML = ids.map(id => `<option value="${esc(id)}">`).join('');
+    out.className = 'status ok'; out.textContent = ids.length ? `${ids.length} modelos: clique no campo Modelo e comece a digitar para escolher (prefira versões rápidas, como -low ou -mini).` : 'A API não listou modelos.';
+    $('[data-k=model]', card).focus();
+  } catch (e) { out.className = 'status bad'; out.textContent = ctrl.signal.aborted ? 'Sem resposta em 20 s.' : e.message; }
+  finally { clearTimeout(to); btn.disabled = false; }
+}
+async function testAi(a, out, btn) {
+  if (!a.baseUrl.trim() || !a.model.trim()) { out.className = 'status bad'; out.textContent = 'Preencha Base URL e modelo.'; return; }
+  out.className = 'status'; out.textContent = 'Testando…'; btn.disabled = true;
+  const c = document.createElement('canvas'); c.width = 384; c.height = 288; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 384, 288); x.strokeStyle = '#14161c'; x.lineWidth = 8; x.lineCap = 'round';
+  x.fillStyle = '#f6c026'; x.beginPath(); x.arc(192, 144, 52, 0, 7); x.fill(); x.stroke();
+  for (let i = 0; i < 12; i++) { const t = i * Math.PI / 6; x.beginPath(); x.moveTo(192 + Math.cos(t) * 72, 144 + Math.sin(t) * 72); x.lineTo(192 + Math.cos(t) * 110, 144 + Math.sin(t) * 110); x.stroke(); }
+  const img = c.toDataURL('image/jpeg', 0.85), ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 45000), t0 = performance.now();
+  try {
+    let first = 0; const sec = v => (v / 1000).toFixed(1).replace('.', ',') + ' s';
+    const r = await callChat(a, cc => buildMessages(a, img, cc, null), ctrl.signal, t => { if (!first && splitItems(t, false).length) first = performance.now() - t0; return false; });
+    const total = performance.now() - t0, g = splitItems(r.text, true).slice(0, perReply()).map(shortOf).join(', '), c = rt(a).compat;
+    const how = `${r.stream ? 'streaming' : 'sem streaming'} · raciocínio ${cfg.effort === 'default' ? 'padrão do modelo' : c.effort == null ? 'padrão (a API não aceita ajustar)' : EFFORTS[c.effort]}`;
+    const slow = total > 6000 ? ` Lento para o jogo: prefira uma versão mais rápida deste modelo.` : '';
+    if (g) { out.className = total > 6000 ? 'status bad' : 'status ok'; out.textContent = `Viu um sol e disse “${g}”. 1º palpite em ${sec(first || total)}, resposta completa em ${sec(total)} (${how}).${slow}`; }
+    else { out.className = 'status bad'; out.textContent = `Respondeu em ${sec(total)}, mas sem palpite (${how}). ${stripThink(r.text).trim() ? 'Texto: “' + stripThink(r.text).trim().slice(0, 80) + '”' : r.raw ? 'Recebido: ' + r.raw.replace(/\s+/g, ' ').slice(0, 120) : 'Veio vazio.'}`; }
+  } catch (e) { out.className = 'status bad'; out.textContent = ctrl.signal.aborted ? 'Sem resposta em 45 s.' : e.message; }
+  finally { clearTimeout(to); btn.disabled = false; }
+}
+
+/* ---------- botões e atalhos ---------- */
+$('#btnNew').innerHTML = I(ICON.play) + '<span>Nova rodada</span>';
+$('#btnStop').innerHTML = I(ICON.stop) + '<span class="lbl">Encerrar</span>';
+$('#btnLog').innerHTML = I(ICON.list) + '<span class="lbl">Ver log</span>';
+$('#btnInvite').innerHTML = I(ICON.link) + '<span class="lbl">Convidar</span>';
+$('#btnSet').innerHTML = I(ICON.sliders) + '<span class="lbl">IAs</span>';
+$('#btnLeave').innerHTML = I(ICON.logout) + '<span class="lbl">Sair</span>';
+$('#eyeWord').innerHTML = I(ICON.eye);
+$('#btnNew').addEventListener('click', openNew);
+$('#helloNew').addEventListener('click', openNew);
+$('#resNew').addEventListener('click', () => { $('#dlgRes').close(); openNew(); });
+$('#btnStop').addEventListener('click', () => act({ type: 'stop' }).catch(() => {}));
+$('#btnLog').addEventListener('click', () => showResult(NET.last));
+$('#btnInvite').addEventListener('click', openInvite);
+$('#helloInvite').addEventListener('click', openInvite);
+$('#btnSet').addEventListener('click', openSet);
+$('#btnLeave').addEventListener('click', () => leaveRoom(false));
+$('#lbCreate').addEventListener('click', () => askName('Criar sala', 'Criar sala', createRoom));
+$('#lbJoin').addEventListener('click', openJoin);
+$('#lbSet').addEventListener('click', openSet);
+$('#dlgSet').addEventListener('close', syncRoomUI);
+$('#btnPeople').addEventListener('click', e => { e.stopPropagation(); const p = $('#peoplePop'); p.hidden = !p.hidden; $('#btnPeople').setAttribute('aria-expanded', String(!p.hidden)); });
+document.addEventListener('click', e => { if (!e.target.closest('.people')) { $('#peoplePop').hidden = true; $('#btnPeople').setAttribute('aria-expanded', 'false'); } });
+$('#eyeWord').addEventListener('click', () => { wordHidden = !wordHidden; $('#eyeWord').innerHTML = I(wordHidden ? ICON.eyeOff : ICON.eye); syncRoomUI(); });
+document.addEventListener('keydown', e => {
+  if (!iDraw() || document.querySelector('dialog[open]') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
+  else if (mod && k === 'y') { e.preventDefault(); doRedo(); }
+  else if (mod) return;
+  else if (k === 'p' || k === 'b') tool = 'pen';
+  else if (k === 'e') tool = 'eraser';
+  else if (k === 'g' || k === 'f') tool = 'fill';
+  else if (k >= '1' && k <= '3') size = SIZES[+k - 1][1];
+  else return;
+  syncTray();
+});
+
+/* ---------- início ---------- */
+buildTray(); syncRoomUI(); onTick(); requestAnimationFrame(clockLoop);
+(async () => {
+  if (/^https?:$/.test(location.protocol)) {
+    try {
+      const r = await fetch('/__proxy/ping', { cache: 'no-store' });
+      if (r.ok) {
+        PING = await r.json(); PROXY = !!PING.proxy;
+        const loop = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+        PORTS = loop && Array.isArray(PING.ports) ? PING.ports.filter(Number.isFinite) : [];
+      }
+    } catch (e) {}
+  }
+  renderMode();
+  if (!PING) {
+    $('#lbCreate').disabled = true; $('#lbJoin').disabled = true;
+    lobbyNote('Para criar e entrar em salas, rode node server.js e abra http://localhost:5173');
+    return;
+  }
+  const code = parseCode(new URLSearchParams(location.search).get('sala') || '');
+  if (code) askName(`Entrar na sala ${code}`, 'Entrar', n => joinRoom(code, n));
+})();
+window.__lousa = { get cfg() { return cfg; }, get NET() { return NET; }, get eng() { return eng; }, get PORTS() { return PORTS; }, isHit, parseGuess, splitItems, rt };
+}
+</script>
+</body>
+</html>
