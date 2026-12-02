@@ -349,7 +349,7 @@ tr.hit td{background:#fff5cc;font-weight:700}
     <div class="dh"><h2>Configurações de IA</h2><button class="btn icon ghost" type="button" data-close aria-label="Fechar">✕</button></div>
     <div class="db">
       <h3>Suas IAs</h3>
-      <p class="hint">Qualquer API compatível com OpenAI (<code>/chat/completions</code>). O modelo precisa aceitar imagem. Elas entram chutando nas rodadas em que <b>você</b> desenha. Chaves e endereços ficam só neste navegador; a sala vê só o nome no jogo (ou o do modelo, se ficar vazio).</p>
+      <p class="hint">Qualquer API compatível com OpenAI (<code>/chat/completions</code>). O modelo precisa aceitar imagem. Nas salas que <b>você</b> cria, elas chutam em todas as rodadas, inclusive quando outra pessoa desenha. Chaves e endereços ficam só neste navegador; a sala vê só o nome no jogo (ou o do modelo, se ficar vazio).</p>
       <div id="aiList"></div>
       <button class="btn ghost" type="button" id="addAi">+ Adicionar IA</button>
 
@@ -695,7 +695,8 @@ REGRAS DA RESPOSTA:
 - Pense no que o desenho representa como um todo (a cena, o conjunto), não só nas formas.
 - Não descreva a imagem, não explique, não escreva frases.
 - Mesmo com o desenho no começo, chute.`;
-  if (r && cfg.letterHint) { const parts = norm(r.word).split(' '); txt += `\nDica: ${parts.length > 1 ? parts.length + ' palavras, com ' + parts.map(p => p.length).join(' + ') + ' letras' : parts[0].length + ' letras'}.`; }
+  const lens = r && (r.hint || (r.word ? norm(r.word).split(' ').map(p => p.length) : null));
+  if (lens && lens.length && cfg.letterHint) txt += `\nDica: ${lens.length > 1 ? lens.length + ' palavras, com ' + lens.join(' + ') + ' letras' : lens[0] + ' letras'}.`;
   if (mine.length) txt += `\nVocê já errou (não repita): ${mine.join(', ')}.`;
   if (others.length) txt += `\nOutros jogadores já erraram (não repita): ${others.join(', ')}.`;
   txt += N > 1 ? `\nResponda só as ${N} palavras separadas por vírgula, sem numerar e sem rótulos.` : '\nResponda só a palavra, sem rótulos.';
@@ -704,7 +705,15 @@ REGRAS DA RESPOSTA:
 }
 
 /* ---------- sala: conexão com o servidor ---------- */
-const NET = { code: null, pid: null, name: '', es: null, offset: 0, players: [], scores: [], round: null, last: null, ended: null };
+const NET = { code: null, pid: null, name: '', es: null, offset: 0, players: [], scores: [], round: null, last: null, ended: null, leader: null, nAis: 0 };
+const amLeader = () => !!NET.code && NET.leader === NET.pid;
+function reportAis() { if (amLeader()) act({ type: 'ais', n: activeAis().length }).catch(() => {}); }
+// as IAs rodam no navegador do líder, em todas as rodadas
+function syncEngine() {
+  const r = NET.round;
+  if (amLeader() && r && r.active) { if (!eng || !eng.active) startEngine(r.word, r.hint); }
+  else stopEngine();
+}
 let prevPts = new Map();
 try { NET.pid = sessionStorage.getItem('lousa-pid'); if (!NET.pid) { NET.pid = uid() + uid(); sessionStorage.setItem('lousa-pid', NET.pid); } } catch (e) { NET.pid = uid() + uid(); }
 let PING = null;
@@ -773,19 +782,24 @@ function onMsg(m) {
       NET.players = m.players || []; NET.scores = m.scores || []; NET.name = m.name || NET.name; NET.last = m.last || null; NET.round = m.round;
       NET.ended = !m.round && m.last ? { startAt: m.last.startAt, endAt: m.last.endAt } : null;
       if (!(wasDrawing && iDraw())) { resetBoard(); applyOps([...(m.key ? [{ t: 'k', u: m.key }] : []), ...(m.ops || [])]); }
-      if (iDraw() && (!eng || !eng.active) && m.round.word) startEngine(m.round.word); // recarregou a página no meio da própria rodada
-      if (!iDraw()) stopEngine();
+      NET.leader = m.leader; NET.nAis = m.nAis | 0;
+      syncEngine(); reportAis();
       syncRoomUI(); break;
     }
     case 'full': leaveRoom(true); lobbyNote('Essa sala está cheia.'); break;
-    case 'players': NET.players = m.players || []; syncRoomUI(); break;
+    case 'players': {
+      const was = amLeader();
+      NET.players = m.players || []; NET.leader = m.leader; NET.nAis = m.nAis | 0;
+      if (amLeader() && !was) { reportAis(); syncEngine(); }
+      syncRoomUI(); break;
+    }
     case 'scores': NET.scores = m.scores || []; renderRank(true); break;
     case 'round': {
       NET.round = m.round; NET.last = null; NET.ended = null;
       resetBoard(); outQ = []; keyVer = -1; lastKey = performance.now();
       $('#sky').innerHTML = ''; live.clear(); $('#sky').classList.remove('done'); $('#frame').classList.remove('win');
       ['#dlgRes', '#dlgNew'].forEach(sel => { if ($(sel).open) $(sel).close(); });
-      if (iDraw()) startEngine(m.round.word); else stopEngine();
+      stopEngine(); syncEngine();
       syncRoomUI();
       if (!iDraw() && !document.querySelector('dialog[open]')) setTimeout(() => $('#guessIn').focus(), 50);
       break;
@@ -809,11 +823,11 @@ function aiLabels(list) { // a sala vê o nome escolhido, ou o nome do modelo
   const seen = {};
   return new Map(list.map(a => { const l = (a.name || '').trim().slice(0, 40) || a.model.trim() || 'IA'; seen[l] = (seen[l] || 0) + 1; return [a.id, seen[l] > 1 ? l + ' #' + seen[l] : l]; }));
 }
-function startEngine(word) {
+function startEngine(word, hint) {
   stopEngine();
   const ais = activeAis();
   RT.forEach(v => { v.guesses = []; v.said = new Set(); });
-  eng = { word, active: true, ais, stats: new Map(), lanes: new Map(), labels: aiLabels(ais), wrong: [], wrongSet: new Set(), ctrls: new Set() };
+  eng = { word, hint, active: true, ais, stats: new Map(), lanes: new Map(), labels: aiLabels(ais), wrong: [], wrongSet: new Set(), ctrls: new Set() };
   ais.forEach(ai => {
     eng.stats.set(ai.id, { guesses: 0, errors: 0, lat: [], total: [], sent: 0, done: 0, empty: 0, lastErr: '' });
     eng.lanes.set(ai.id, { inflight: 0, lastLaunch: -1e9, lastEnd: -1e9, lastVer: -1, waitUntil: 0, fails: 0, avg: 0 });
@@ -942,21 +956,22 @@ function syncRoomUI() {
   renderRank(false);
   const online = NET.players.filter(p => p.online).length;
   $('#btnPeople').innerHTML = I(ICON.users) + `<span>${online} ${online === 1 ? 'pessoa' : 'pessoas'}</span>`;
-  $('#peopleList').innerHTML = NET.players.map(p => `<li><b><i class="dot${p.online ? '' : ' off'}"></i>${esc(p.name)}${p.id === NET.pid ? ' (você)' : ''}</b><span>${on && r.drawer === p.id ? 'desenhando' : p.online ? '' : 'saiu'}</span></li>`).join('');
+  $('#btnSet').hidden = !amLeader();
+  $('#peopleList').innerHTML = NET.players.map(p => `<li><b><i class="dot${p.online ? '' : ' off'}"></i>${esc(p.name)}${p.id === NET.pid ? ' (você)' : ''}${p.leader ? ' · líder' : ''}</b><span>${on && r.drawer === p.id ? 'desenhando' : p.online ? '' : 'saiu'}</span></li>`).join('');
   $('#btnNew').hidden = on; $('#btnStop').hidden = !(on && me); $('#btnLog').hidden = on || !NET.last;
   $('#wordChip').hidden = !(on && me);
   if (on && me) $('#wordShow').textContent = wordHidden ? '•'.repeat(Math.min(r.word.length, 12)) : r.word.toUpperCase();
   $('#tray').hidden = !(on && me); $('#guessbar').hidden = !(on && !me);
   $('#board').classList.toggle('locked', !me);
   const who = $('#who'); who.hidden = !on;
-  if (on) { const n = me ? (eng ? eng.ais.length : 0) : r.nAis; who.textContent = (me ? 'Você está desenhando' : `${r.drawerName} está desenhando`) + (n ? ` · ${n} IA${n > 1 ? 's' : ''} chutando` : ''); }
+  if (on) { const n = NET.nAis; who.textContent = (me ? 'Você está desenhando' : `${r.drawerName} está desenhando`) + (n ? ` · ${n} IA${n > 1 ? 's' : ''} chutando` : ''); }
   const hello = $('#hello'); hello.hidden = on;
   if (!on) {
-    const L = NET.last, n = activeAis().length;
+    const L = NET.last, n = NET.nAis, lead = NET.players.find(p => p.leader);
     hello.classList.toggle('mini', !!L);
     $('#helloTitle').textContent = L ? (L.reason === 'win' && L.winner ? `${L.winner.name} acertou!` : 'Ninguém acertou') : 'Ninguém desenhando agora';
     $('#helloText').textContent = L ? `A palavra era “${L.word}”. Quem quiser desenhar agora clica em Nova rodada.`
-      : `Quem clicar em Nova rodada escreve a palavra secreta e desenha. ${n ? `Suas ${n} IA${n > 1 ? 's' : ''} entram chutando junto com quem estiver na sala.` : 'Você ainda não tem IAs: cadastre em IAs, ou jogue só com as pessoas da sala.'}`;
+      : `Quem clicar em Nova rodada escreve a palavra secreta e desenha. ${n ? `${amLeader() ? 'Suas' : 'As'} ${n} IA${n > 1 ? 's' : ''}${amLeader() || !lead ? '' : ` de ${lead.name} (líder)`} chutam em todas as rodadas, junto com quem estiver na sala.` : amLeader() ? 'Você é o líder: cadastre as IAs em IAs, ou jogue só com as pessoas da sala.' : 'O líder da sala ainda não tem IAs ativas: por enquanto, só as pessoas chutam.'}`;
   }
 }
 const syncHeader = syncRoomUI;
@@ -967,9 +982,9 @@ function renderRank(animate) {
   let pos = 0, lastPts = null;
   $('#rankList').innerHTML = list.map((e, i) => {
     if (e.pts !== lastPts) { pos = i + 1; lastPts = e.pts; }
-    const me = e.key === 'p:' + NET.pid, off = !e.ai && !online.get(e.key.slice(2));
+    const me = e.key === 'p:' + NET.pid, off = !e.ai && !online.get(e.key.slice(2)), lead = !e.ai && e.key === 'p:' + NET.leader;
     const bump = animate && prevPts.has(e.key) && e.pts > prevPts.get(e.key);
-    return `<li class="${me ? 'me ' : ''}${off ? 'off ' : ''}${e.pts && pos === 1 ? 'lead ' : ''}${bump ? 'bump' : ''}"><span class="pos">${pos}º</span><span class="nm">${esc(e.name)}${e.ai ? '<span class="tag">IA</span>' : me ? '<span class="tag">você</span>' : ''}</span><span class="pts">${e.pts}</span></li>`;
+    return `<li class="${me ? 'me ' : ''}${off ? 'off ' : ''}${e.pts && pos === 1 ? 'lead ' : ''}${bump ? 'bump' : ''}"><span class="pos">${pos}º</span><span class="nm">${esc(e.name)}${e.ai ? '<span class="tag">IA</span>' : `<span class="tag">${[me && 'você', lead && 'líder'].filter(Boolean).join(' · ')}</span>`}</span><span class="pts">${e.pts}</span></li>`;
   }).join('') || '<li><span></span><span class="nm">Ninguém ainda</span><span></span></li>';
   prevPts = new Map(NET.scores.map(e => [e.key, e.pts]));
 }
@@ -986,7 +1001,7 @@ function showResult(res) {
     : `Ninguém acertou. ${res.log.length ? 'Veja tudo o que foi falado.' : 'Nenhum palpite chegou.'}`) + ` Quem desenhou: ${esc(res.drawerName)}.`;
   const rows = new Map();
   for (const l of res.log) { const k = (l.ai ? 'ia:' : 'p:') + l.who, x = rows.get(k) || { who: l.who, ai: l.ai, n: 0, hit: false }; x.n++; if (l.hit) x.hit = true; rows.set(k, x); }
-  const mine = res.drawer === NET.pid && eng ? eng : null; // quem desenhou também vê erros e tempo das próprias IAs
+  const mine = amLeader() && eng ? eng : null; // o líder também vê erros e tempo das IAs dele
   if (mine) mine.ais.forEach(a => { const k = 'ia:' + mine.labels.get(a.id); if (!rows.has(k)) rows.set(k, { who: mine.labels.get(a.id), ai: true, n: 0, hit: false }); });
   const statOf = who => { if (!mine) return null; const a = mine.ais.find(x => mine.labels.get(x.id) === who); return a ? mine.stats.get(a.id) : null; };
   $('#resStats').innerHTML = [...rows.values()].sort((a, b) => b.hit - a.hit || b.n - a.n).map(x => {
@@ -1063,7 +1078,7 @@ function enterRoom(code, name) {
 function leaveRoom(silent) {
   if (NET.code && !silent) act({ type: 'leave' }).catch(() => {});
   if (NET.es) { NET.es.close(); NET.es = null; }
-  stopEngine(); NET.code = null; NET.round = null; NET.last = null; NET.ended = null;
+  stopEngine(); NET.code = null; NET.round = null; NET.last = null; NET.ended = null; NET.leader = null; NET.nAis = 0;
   history.replaceState(null, '', location.pathname);
   $$('dialog[open]').forEach(d => d.close()); $('#peoplePop').hidden = true;
   $('#sky').innerHTML = ''; live.clear(); $('#room').hidden = true; $('#lobby').hidden = false;
@@ -1097,15 +1112,16 @@ $('#guessbar').addEventListener('submit', async e => {
 function openNew() {
   if (NET.round && NET.round.active) return;
   if ($('#dlgRes').open) $('#dlgRes').close();
-  const n = activeAis().length, people = NET.players.filter(p => p.online && p.id !== NET.pid).length;
-  $('#newInfo').textContent = `${n ? `${n} IA${n > 1 ? 's' : ''} sua${n > 1 ? 's' : ''}` : 'Nenhuma IA sua'}${people ? ` e ${people} pessoa${people > 1 ? 's' : ''} da sala` : ''} vão chutar. Ninguém recebe a palavra: as IAs veem só a imagem. Você terá ${fmt(Math.max(15, +cfg.duration || 120) * 1000)}.`;
-  $('#newErr').textContent = n || people ? '' : 'Ninguém para chutar ainda: cadastre IAs em Configurações de IA ou convide pessoas.';
+  const n = NET.nAis, people = NET.players.filter(p => p.online && p.id !== NET.pid).length;
+  $('#newToSet').hidden = !amLeader();
+  $('#newInfo').textContent = `${n ? `${n} IA${n > 1 ? 's' : ''}${amLeader() ? ` sua${n > 1 ? 's' : ''}` : ' do líder'}` : 'Nenhuma IA'}${people ? ` e ${people} pessoa${people > 1 ? 's' : ''} da sala` : ''} vão chutar. Ninguém recebe a palavra: as IAs veem só a imagem. Você terá ${fmt(Math.max(15, +cfg.duration || 120) * 1000)}.`;
+  $('#newErr').textContent = n || people ? '' : amLeader() ? 'Ninguém para chutar ainda: cadastre IAs em Configurações de IA ou convide pessoas.' : 'Ninguém para chutar ainda: espere mais gente entrar.';
   $('#secret').value = ''; openDlg('#dlgNew'); setTimeout(() => $('#secret').focus(), 30);
 }
 $('#newForm').addEventListener('submit', async () => {
   const w = $('#secret').value.trim();
   if (!norm(w)) { $('#newErr').textContent = 'Escreva a palavra secreta.'; $('#secret').focus(); return; }
-  try { await act({ type: 'start', word: w, dur: Math.max(15, +cfg.duration || 120), nAis: activeAis().length }); $('#dlgNew').close(); }
+  try { await act({ type: 'start', word: w, dur: Math.max(15, +cfg.duration || 120) }); $('#dlgNew').close(); }
   catch (e) { $('#newErr').textContent = e.message; }
 });
 $('#newToSet').addEventListener('click', () => { $('#dlgNew').close(); openSet(); });
@@ -1232,7 +1248,7 @@ $('#btnLeave').addEventListener('click', () => leaveRoom(false));
 $('#lbCreate').addEventListener('click', () => askName('Criar sala', 'Criar sala', createRoom));
 $('#lbJoin').addEventListener('click', openJoin);
 $('#lbSet').addEventListener('click', openSet);
-$('#dlgSet').addEventListener('close', syncRoomUI);
+$('#dlgSet').addEventListener('close', () => { reportAis(); syncRoomUI(); });
 $('#btnPeople').addEventListener('click', e => { e.stopPropagation(); const p = $('#peoplePop'); p.hidden = !p.hidden; $('#btnPeople').setAttribute('aria-expanded', String(!p.hidden)); });
 document.addEventListener('click', e => { if (!e.target.closest('.people')) { $('#peoplePop').hidden = true; $('#btnPeople').setAttribute('aria-expanded', 'false'); } });
 $('#eyeWord').addEventListener('click', () => { wordHidden = !wordHidden; $('#eyeWord').innerHTML = I(wordHidden ? ICON.eyeOff : ICON.eye); syncRoomUI(); });

@@ -37,7 +37,12 @@ Em **Configurações de IA**, cada IA tem Base URL, API Key, Modelo e um **Nome 
 - **Testar** manda o desenho de um sol e mostra o que a IA respondeu e quanto tempo levou.
 - **Ver modelos** lista os modelos que a API oferece.
 - As chaves ficam só no navegador de quem cadastrou. A sala vê apenas o nome da IA.
-- As IAs que chutam numa rodada são as de quem está desenhando.
+
+### Líder da sala
+
+Quem cria a sala é o líder. As IAs do líder chutam em **todas** as rodadas, inclusive quando outra pessoa desenha: o desenho chega ao vivo no navegador do líder, e é de lá que as IAs veem a imagem. Só o líder vê o botão de IAs dentro da sala; os outros participantes não têm acesso às configurações.
+
+O líder precisa estar na sala com a aba aberta para as IAs jogarem. Se ele sair, a liderança passa para quem está há mais tempo na sala, e as IAs passam a ser as do novo líder.
 
 O jogo se adapta sozinho a cada API e guarda o que aprendeu: troca `max_tokens` por `max_completion_tokens`, ajusta ou deixa de mandar `reasoning_effort`, desliga o streaming quando ele não funciona e aumenta o limite de tokens quando um modelo responde vazio por ter gastado tudo pensando.
 

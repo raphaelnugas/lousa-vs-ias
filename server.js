@@ -66,17 +66,17 @@ const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => { let c; do { c = Array.from(crypto.randomBytes(6), b => ABC[b % ABC.length]).join(''); } while (rooms.has(c)); return c; };
 const getRoom = code => rooms.get(String(code || '').toUpperCase());
 
-const playerList = room => [...room.players.values()].map(p => ({ id: p.id, name: p.name, online: p.clients.size > 0 }));
+const playerList = room => [...room.players.values()].map(p => ({ id: p.id, name: p.name, online: p.clients.size > 0, leader: room.leader === p.id }));
 function pubRound(room, pid) {
   const r = room.round; if (!r) return null;
-  return { id: r.id, drawer: r.drawer, drawerName: r.drawerName, startAt: r.startAt, dur: r.dur, active: r.active, nAis: r.nAis, word: pid === r.drawer ? r.word : null };
+  return { id: r.id, drawer: r.drawer, drawerName: r.drawerName, startAt: r.startAt, dur: r.dur, active: r.active, nAis: r.nAis, word: pid === r.drawer ? r.word : null, hint: pid === room.leader ? norm(r.word).split(' ').map(w => w.length) : null };
 }
 function sendTo(p, obj) {
   const line = 'data: ' + JSON.stringify({ ...obj, now: Date.now() }) + '\n\n';
   for (const c of p.clients) c.write(line);
 }
 function broadcast(room, obj, exceptPid) { for (const p of room.players.values()) if (p.id !== exceptPid) sendTo(p, obj); }
-const syncPlayers = room => broadcast(room, { type: 'players', players: playerList(room) });
+const syncPlayers = room => broadcast(room, { type: 'players', players: playerList(room), leader: room.leader, nAis: room.nAis });
 // ranking: 1 ponto para quem acerta primeiro, 1 para quem teve o desenho acertado
 const scoreList = room => [...room.scores.values()].map(e => ({ key: e.key, name: e.name, ai: e.ai, pts: e.pts }));
 const syncScores = room => broadcast(room, { type: 'scores', scores: scoreList(room) });
@@ -108,6 +108,11 @@ function removePlayer(room, pid) {
   if (!room.players.has(pid)) return;
   const p = room.players.get(pid); for (const c of p.clients) c.end();
   room.players.delete(pid);
+  if (room.leader === pid) { // passa a liderança para quem está há mais tempo na sala
+    const next = [...room.players.values()].find(q => q.clients.size) || [...room.players.values()][0];
+    room.leader = next ? next.id : null; room.nAis = 0;
+    if (room.round && room.round.active) room.round.nAis = 0;
+  }
   if (room.round && room.round.active && room.round.drawer === pid) endRound(room, 'drawer-left', null);
   syncPlayers(room);
 }
@@ -136,7 +141,7 @@ function handleAct(room, pid, b) {
       const word = clean(b.word, 40);
       if (!norm(word)) return [400, { error: { message: 'Escreva a palavra secreta.' } }];
       const dur = Math.min(900, Math.max(15, Number(b.dur) || 120)) * 1000;
-      room.round = { id: ++room.seq, drawer: pid, drawerName: p.name, word, startAt: Date.now(), dur, active: true, nAis: Math.min(50, Math.max(0, b.nAis | 0)), log: [], said: new Map(), rate: new Map() };
+      room.round = { id: ++room.seq, drawer: pid, drawerName: p.name, word, startAt: Date.now(), dur, active: true, nAis: room.nAis, log: [], said: new Map(), rate: new Map() };
       room.round.timer = setTimeout(() => endRound(room, 'time', null), dur);
       room.key = null; room.ops = []; room.last = null;
       for (const q of room.players.values()) sendTo(q, { type: 'round', round: pubRound(room, q.id) });
@@ -161,7 +166,7 @@ function handleAct(room, pid, b) {
       const ai = typeof b.ai === 'string' && b.ai.trim();
       let who, word, short;
       if (ai) {
-        if (r.drawer !== pid) return [403, { error: { message: 'Só quem desenha manda palpites das IAs.' } }];
+        if (room.leader !== pid) return [403, { error: { message: 'Só o líder da sala manda palpites das IAs.' } }];
         who = clean(b.ai, 60); word = clean(b.word, 120); short = clean(b.short || b.word, 60);
       } else {
         if (r.drawer === pid) return [200, { ok: false }];
@@ -181,6 +186,12 @@ function handleAct(room, pid, b) {
       else broadcast(room, { type: 'guess', word: short });
       return [200, { ok: true, hit }];
     }
+    case 'ais': // o líder avisa quantas IAs dele estão ativas
+      if (room.leader !== pid) return [403, { error: { message: 'Só o líder da sala configura as IAs.' } }];
+      room.nAis = Math.min(50, Math.max(0, b.n | 0));
+      if (r && r.active) r.nAis = room.nAis;
+      syncPlayers(room);
+      return [200, { ok: true }];
     case 'stop':
       if (r && r.active && r.drawer === pid) endRound(room, 'manual', null);
       return [200, { ok: true }];
@@ -204,10 +215,11 @@ function openEvents(req, res, q) {
     p = { id: pid, name: uniqueName(room, pid, clean(q.get('name'), 24) || 'Convidado'), clients: new Set(), lastSeen: Date.now() };
     room.players.set(pid, p);
   }
+  if (!room.leader || !room.players.has(room.leader)) room.leader = pid; // quem cria a sala é o primeiro a entrar
   scoreEntry(room, 'p:' + pid, p.name, false);
   p.clients.add(res); room.emptySince = null;
   if (room.round && room.round.drawer === pid) clearTimeout(room.round.leftTimer);
-  res.write('data: ' + JSON.stringify({ type: 'state', code: room.code, me: pid, name: p.name, players: playerList(room), scores: scoreList(room), round: pubRound(room, pid), key: room.key, ops: room.ops, last: room.last, now: Date.now() }) + '\n\n');
+  res.write('data: ' + JSON.stringify({ type: 'state', code: room.code, me: pid, name: p.name, players: playerList(room), leader: room.leader, nAis: room.nAis, scores: scoreList(room), round: pubRound(room, pid), key: room.key, ops: room.ops, last: room.last, now: Date.now() }) + '\n\n');
   syncPlayers(room); syncScores(room);
   req.on('close', () => {
     p.clients.delete(res); p.lastSeen = Date.now();
@@ -276,7 +288,7 @@ function handler(main) {
       if (p === '/api/room' && req.method === 'POST') {
         if (rooms.size >= 1000) return fail(res, 503, 'Muitas salas abertas agora.');
         const code = newCode();
-        rooms.set(code, { code, players: new Map(), scores: new Map(), round: null, last: null, key: null, ops: [], seq: 0, emptySince: Date.now() });
+        rooms.set(code, { code, players: new Map(), scores: new Map(), leader: null, nAis: 0, round: null, last: null, key: null, ops: [], seq: 0, emptySince: Date.now() });
         return json(res, 200, { code });
       }
       if (p === '/api/room' && req.method === 'GET') {
