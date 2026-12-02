@@ -36,15 +36,16 @@ Em **Configurações de IA**, cada IA tem Base URL, API Key, Modelo e um **Nome 
 
 - **Testar** manda o desenho de um sol e mostra o que a IA respondeu e quanto tempo levou.
 - **Ver modelos** lista os modelos que a API oferece.
-- As chaves ficam só no navegador de quem cadastrou. A sala vê apenas o nome da IA.
+- As IAs são cadastradas **por sala**. Suas chaves ficam na memória do servidor e não são devolvidas aos participantes, inclusive ao novo líder.
+- O cadastro preparado no lobby é importado ao criar uma sala. Entrar em outra sala não substitui as IAs que já foram cadastradas nela.
 
 ### Líder da sala
 
-Quem cria a sala é o líder. As IAs do líder chutam em **todas** as rodadas, inclusive quando outra pessoa desenha: o desenho chega ao vivo no navegador do líder, e é de lá que as IAs veem a imagem. Só o líder vê o botão de IAs dentro da sala; os outros participantes não têm acesso às configurações.
+Quem cria a sala é o líder. Só ele pode cadastrar, editar, testar e remover as **IAs da sala**. Elas chutam em todas as rodadas, com qualquer participante desenhando. O navegador de quem desenha envia imagens compactas ao servidor, que consulta as APIs e distribui os palpites em tempo real.
 
-O líder precisa estar na sala com a aba aberta para as IAs jogarem. Se ele sair, a liderança passa para quem está há mais tempo na sala, e as IAs passam a ser as do novo líder.
+O líder não precisa manter a aba aberta para as IAs jogarem. Se ele sair, a liderança passa para quem está há mais tempo na sala e o cadastro existente é preservado. O novo líder pode editar as configurações sem precisar conhecer ou redigitar as chaves já cadastradas. Salas, IAs e pontuações são temporárias: reiniciar o servidor apaga esse estado.
 
-O jogo se adapta sozinho a cada API e guarda o que aprendeu: troca `max_tokens` por `max_completion_tokens`, ajusta ou deixa de mandar `reasoning_effort`, desliga o streaming quando ele não funciona e aumenta o limite de tokens quando um modelo responde vazio por ter gastado tudo pensando.
+O servidor adapta os parâmetros de cada API: troca `max_tokens` por `max_completion_tokens`, ajusta ou deixa de mandar `reasoning_effort`, desliga o streaming quando necessário e aumenta o limite de tokens quando o modelo responde vazio por ter gastado tudo pensando. Consultas têm tempo limite e seus erros aparecem na sala.
 
 ### Regras ajustáveis
 
@@ -65,7 +66,9 @@ O acerto ignora maiúsculas, acentos, artigos e plural simples, e vale também q
 
 ### Proxy das IAs
 
-O `server.js` também repassa as chamadas às APIs, para que nenhuma precise liberar CORS. Por segurança, o proxy só atende quem joga no mesmo computador do servidor; os outros chamam as APIs direto do navegador. Para liberar o proxy a todos (vira um proxy aberto, use com cuidado): `ALLOW_PROXY=all`.
+As chamadas das IAs da sala, incluindo **Testar** e **Ver modelos**, saem do servidor, sem depender de CORS do provedor. As APIs precisam ser acessíveis a partir dele. Endereços de rede privada ficam bloqueados por padrão; para um Ollama ou LM Studio administrado por você, configure explicitamente `AI_ALLOW_PRIVATE_HOSTS` no servidor com os nomes/IPs permitidos.
+
+O proxy local legado continua disponível para testar os cadastros do lobby no mesmo computador. `ALLOW_PROXY=all` libera esse proxy para todos; não é necessário para executar as IAs das salas.
 
 O servidor abre a porta 5173 e mais 5174–5178, estas só para o proxy e só em `127.0.0.1`, porque o navegador limita 6 conexões por porta.
 
@@ -78,6 +81,16 @@ O servidor abre a porta 5173 e mais 5174–5178, estas só para o proxy e só em
 | `PUBLIC_URL` | — | Endereço usado nos links de convite |
 | `EXTRA_PORTS` | `5` | Portas extras do proxy (só em 127.0.0.1) |
 | `ALLOW_PROXY` | — | `all` libera o proxy para qualquer um |
+| `AI_ALLOW_PRIVATE_HOSTS` | — | Nomes/IPs privados permitidos para APIs de IA, separados por vírgula |
+| `AI_REQUEST_TIMEOUT_MS` | `30000` | Tempo limite de uma consulta de IA |
+
+## Testes
+
+```bash
+node --test test/room-ai.test.js
+```
+
+Os testes usam uma API simulada local: validam palpites com outro participante desenhando, preservação do cadastro após troca de líder, isolamento entre salas, proteção das chaves, adaptação de parâmetros e tempo limite. Não usam chaves reais nem fazem chamadas pagas.
 
 ## Atalhos da lousa
 
